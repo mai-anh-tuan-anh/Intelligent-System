@@ -27,6 +27,8 @@ It answers general questions about diabetes types, symptoms, common tests, scree
 
 The system directs individualized test interpretation to a healthcare professional, dose and medication-change requests to the appropriate clinician or pharmacist, and explicit red-flag wording to emergency care guidance. These routes are conservative language rules. They have not been clinically validated and cannot safely rule out an emergency. The survey model is available only for simulated cases and its scores are separate from all conversational responses. It was trained to recover a self-reported survey label. Clinical diagnosis, medication decisions, and risk estimation for individuals require evidence and validation outside this project.
 
+The web demo includes a **RAG Retrieval Lab** and an **Evidence Stress Test**. The stress test compares the retrieved top-three passage sets for an original question and up to two user-written equivalent phrasings (Jaccard overlap), then removes each source supporting the original result in turn and reruns retrieval. It shows whether the top passage changes and what evidence remains. Safety and scope rules run first. These are retrieval robustness probes, not checks of medical truth or clinical safety. Aggregate retrieval metrics remain in the 50-question evaluation below.
+
 ## Which model and datasets were used?
 
 | Dataset | Records | Task | MLP test macro-F1 | ROC-AUC |
@@ -63,7 +65,21 @@ The graph uses `(:Passage)-[:ABOUT]->(:Concept)` and `(:Passage)-[:FROM_SOURCE]-
 | [Vinmec](https://www.vinmec.com/vie/bai-viet/tieu-chuan-chan-doan-tieu-duong-type-1-vi) | Supplementary Vietnamese reading on type 1 |
 | [FPT Long Chau: pregnancy](https://nhathuoclongchau.com.vn/benh/tieu-duong-thai-ky.html), [test preparation](https://nhathuoclongchau.com.vn/bai-viet/truoc-khi-xet-nghiem-tieu-duong-co-can-nhin-an-hay-khong.html), [monitoring](https://nhathuoclongchau.com.vn/bai-viet/nguoi-mac-dai-thao-duong-can-theo-doi-nhung-gi-ngoai-duong-huyet-de-tranh-bien-chung.html) | Supplementary local-language reading. The seed excludes commercial or product recommendations. |
 
-[rag.py](core/rag.py) maps aliases to concept IDs and sends a parameterized [Cypher retrieval query](knowledge_base/cypher/retrieve.cypher). It uses direct links and semantic relationships with passage evidence. Candidates are ranked with character TF-IDF cosine similarity, topic matches, and a source-type signal. The answer is extracted from the highest-ranked passage and accompanied by source links. The implementation uses no language-model generator and no live web search at response time. In a conventional generative RAG system, the retrieved evidence becomes input to a generator and requires separate grounding checks.
+[rag.py](core/rag.py) maps aliases and a small, explicit set of common paraphrases to concept IDs and sends a parameterized [Cypher retrieval query](knowledge_base/retrieve.cypher). Neo4j constrains the candidate passages through direct topic links and evidence-backed semantic relationships. Python ranks those candidates with character TF-IDF, word TF-IDF, Okapi BM25, graph focus, and source tier. By default, the answer is extracted from the highest-ranked passage and accompanied by source links. An optional local Ollama stage can draft a concise answer from the retrieved passages; its output must cite the displayed evidence labels, otherwise the app falls back to the extractive answer. Ollama is restricted to a loopback endpoint, and no patient profile is sent to it. Citation-label checks do not prove that every generated claim is entailed by a source. The interface exposes the answer mode, recognized topics, score components, source passages, and why each passage was selected. The app does not perform live web search at response time.
+
+### Optional local LLM answer generation
+
+The LLM stage is **off by default**. To try it on a local Windows machine, install Ollama, download a model supported by Ollama, then set the model name before starting the app. For example:
+
+```powershell
+ollama pull qwen3:4b
+$env:DIABETES_LLM_MODEL = 'qwen3:4b'
+python app.py
+```
+
+The model must be available to the local Ollama service. If Ollama is stopped, times out, or returns an answer without valid `[S1]`-style citations, the app displays the retrieved passage instead. The Python integration uses the standard library and does not add a hosted LLM API or transmit questions to a remote endpoint. Keep the deployment in extractive mode until the generated answers have been reviewed; a valid citation marker alone is not a factuality check.
+
+The [50-question retrieval bank](tests/retrieval_question_bank.json) includes supported questions, wording variations, follow-ups, and out-of-scope or safety cases. Run `python -m experiments.evaluate_retrieval` to replay both the previous character-TF-IDF ranking and the hybrid ranking against the bundled knowledge snapshot; this works without starting Neo4j. The result is saved in [JSON](artifacts/retrieval_benchmark.json) and [a comparison table](artifacts/retrieval_benchmark.md). To evaluate the optional generated-response path, start Neo4j and Ollama, set `DIABETES_LLM_MODEL`, and run `python -m experiments.evaluate_responses`. This creates a case-level [JSON report](artifacts/response_evaluation.json) and a [human-review CSV](artifacts/response_review.csv). Automated results cover status routing, reference-passage retrieval, citation markers, and latency; factual accuracy, source entailment, and medical safety still require human review. Neither benchmark establishes clinical correctness or open-domain performance. When Neo4j is running, `python -m tests.verify_demo` additionally exercises the live graph and Flask integration.
 
 ## How does the multi-agent flow work?
 
@@ -83,7 +99,7 @@ flowchart LR
   N --> A
 ```
 
-The six layers in the specification map to the browser, Flask and data validation, Coordinator, specialized agents, model artifacts and Neo4j, and the request trace plus saved evaluation results. The request trace is returned with the result and is not a persistent patient record.
+The six layers in the specification map to the browser, Flask and data validation, Coordinator, specialized agents, model artifacts and Neo4j, and the request trace plus saved evaluation results. Optional local LLM generation is performed as part of the Explanation Agent after retrieval and conflict checks; it does not replace the Coordinator, the safety rules, or the DL prediction model. The dialogue-routing policy is a set of explicit deterministic rules, not a policy learned from an MDP. The project has no validated reward signal for health-related routing. The request trace is returned with the result and is not a persistent patient record.
 
 Agents pass `Message(request_id, agent, status, payload, evidence, version)` objects. For example, the Data Agent sends the ordered feature vector in its private payload, and the Prediction Agent sends scores and a model version to the Rule and Explanation agents. Monitoring publishes an independent projection with a summary, selected metadata, and elapsed time. Free-text questions and raw feature values are excluded from the trace.
 

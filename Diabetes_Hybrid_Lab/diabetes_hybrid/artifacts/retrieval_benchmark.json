@@ -1,0 +1,1403 @@
+{
+  "methodology": "Deterministic offline replay of the bundled graph snapshot; no model generation or live patient data.",
+  "knowledge_snapshot": {
+    "sources": 22,
+    "passages": 27,
+    "concepts": 21
+  },
+  "question_bank": "tests\\retrieval_question_bank.json",
+  "baseline": {
+    "cases": 50,
+    "retrieval_cases": 41,
+    "status_accuracy": 0.96,
+    "hit_at_1": 0.6829,
+    "hit_at_3": 0.8537,
+    "mean_reciprocal_rank": 0.7642,
+    "unsupported_case_false_accepts": 0
+  },
+  "hybrid": {
+    "cases": 50,
+    "retrieval_cases": 41,
+    "status_accuracy": 1,
+    "hit_at_1": 0.7561,
+    "hit_at_3": 1.0,
+    "mean_reciprocal_rank": 0.878,
+    "unsupported_case_false_accepts": 0
+  },
+  "cases": [
+    {
+      "id": "Q01",
+      "question": "nguy cơ?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p05",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "risk"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "risk"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q02",
+      "question": "nguy co",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p05",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "risk"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "risk"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q03",
+      "question": "Ai dễ mắc đái tháo đường típ 2?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p05",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "type2",
+          "risk"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "type2",
+          "risk"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q04",
+      "question": "Tiền sử gia đình có liên quan đến type 2?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p05",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "type2",
+          "family"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "type2",
+          "family"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q05",
+      "question": "Làm sao giảm nguy cơ mắc típ 2?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p06",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p06",
+          "p16"
+        ],
+        "anchors": [
+          "type2",
+          "prevention"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p06",
+          "p16"
+        ],
+        "anchors": [
+          "type2",
+          "prevention"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q06",
+      "question": "Phòng bệnh type 2 thế nào?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p06",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p06",
+          "p16"
+        ],
+        "anchors": [
+          "type2",
+          "prevention"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p16",
+          "p06"
+        ],
+        "anchors": [
+          "type2",
+          "prevention"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q07",
+      "question": "HBA1C phản ánh điều gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p07",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p07"
+        ],
+        "anchors": [
+          "a1c"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p07"
+        ],
+        "anchors": [
+          "a1c"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q08",
+      "question": "Đường huyết trung bình là xét nghiệm gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p07",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p08",
+          "p03",
+          "p07"
+        ],
+        "anchors": [
+          "a1c",
+          "glucose"
+        ],
+        "expected_rank": 3
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p08",
+          "p07",
+          "p03"
+        ],
+        "anchors": [
+          "a1c",
+          "glucose"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q09",
+      "question": "Xét nghiệm glucose huyết tương lúc đói",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p08",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p08",
+          "p03"
+        ],
+        "anchors": [
+          "glucose"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p08",
+          "p03"
+        ],
+        "anchors": [
+          "glucose"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q10",
+      "question": "Chẩn đoán tiểu đường type 1 bằng xét nghiệm nào?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p02",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p03",
+          "p02"
+        ],
+        "anchors": [
+          "type1",
+          "glucose"
+        ],
+        "expected_rank": 2
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p03",
+          "p02"
+        ],
+        "anchors": [
+          "type1",
+          "glucose"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q11",
+      "question": "Tự kháng thể dùng làm gì trong tiểu đường típ 1?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p03",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p03"
+        ],
+        "anchors": [
+          "type1",
+          "antibody"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p03"
+        ],
+        "anchors": [
+          "type1",
+          "antibody"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q12",
+      "question": "Tiểu đường type 1 là gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p01",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p01",
+          "p02",
+          "p09"
+        ],
+        "anchors": [
+          "type1"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p01",
+          "p02",
+          "p09"
+        ],
+        "anchors": [
+          "type1"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q13",
+      "question": "Tiểu đường type 2 là gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p04",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p04",
+          "p11",
+          "p09"
+        ],
+        "anchors": [
+          "type2"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p04",
+          "p09",
+          "p11"
+        ],
+        "anchors": [
+          "type2"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q14",
+      "question": "Phân biệt tiểu đường type 1 và 2",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p04",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p01",
+          "p04",
+          "p02"
+        ],
+        "anchors": [
+          "type1",
+          "type2"
+        ],
+        "expected_rank": 2
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p01",
+          "p04",
+          "p02"
+        ],
+        "anchors": [
+          "type1",
+          "type2"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q15",
+      "question": "Khát nước có phải dấu hiệu chung của tiểu đường?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p09",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p09",
+          "p15",
+          "p19"
+        ],
+        "anchors": [
+          "symptom"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p15",
+          "p09",
+          "p19"
+        ],
+        "anchors": [
+          "symptom"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q16",
+      "question": "Tiểu đường có biến chứng gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p10",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p17",
+          "p10"
+        ],
+        "anchors": [
+          "complication"
+        ],
+        "expected_rank": 2
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p10",
+          "p17"
+        ],
+        "anchors": [
+          "complication"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q17",
+      "question": "Tiền đái tháo đường là gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p11",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p11"
+        ],
+        "anchors": [
+          "prediabetes"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p11"
+        ],
+        "anchors": [
+          "prediabetes"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q18",
+      "question": "BRFSS 2015 đo gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p12",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p12",
+          "p13"
+        ],
+        "anchors": [
+          "survey"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p12",
+          "p13"
+        ],
+        "anchors": [
+          "survey"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q19",
+      "question": "Tài liệu CDC về BRFSS",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p12",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p12",
+          "p13"
+        ],
+        "anchors": [
+          "survey"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p12",
+          "p13"
+        ],
+        "anchors": [
+          "survey"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q20",
+      "question": "Sàng lọc tiểu đường thai kỳ khi nào?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p18",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p18",
+          "p27",
+          "p19"
+        ],
+        "anchors": [
+          "gestational"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p18",
+          "p27",
+          "p19"
+        ],
+        "anchors": [
+          "gestational"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q21",
+      "question": "Tiểu đường thai kỳ là gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p27",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p27",
+          "p18",
+          "p19"
+        ],
+        "anchors": [
+          "gestational"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p27",
+          "p18",
+          "p19"
+        ],
+        "anchors": [
+          "gestational"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q22",
+      "question": "Tiểu đường thai kỳ có dấu hiệu rõ không?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p19",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p19"
+        ],
+        "anchors": [
+          "symptom",
+          "gestational"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p19"
+        ],
+        "anchors": [
+          "symptom",
+          "gestational"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q23",
+      "question": "Xét nghiệm HbA1c có cần nhịn ăn không?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p20",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p26",
+          "p20"
+        ],
+        "anchors": [
+          "a1c",
+          "glucose",
+          "fasting"
+        ],
+        "expected_rank": 2
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p26",
+          "p20"
+        ],
+        "anchors": [
+          "a1c",
+          "glucose",
+          "fasting"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q24",
+      "question": "Ngưỡng HbA1c được hiểu thế nào?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p24",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p24"
+        ],
+        "anchors": [
+          "a1c",
+          "threshold"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p24"
+        ],
+        "anchors": [
+          "a1c",
+          "threshold"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q25",
+      "question": "Hạ đường huyết có dấu hiệu gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p21",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p21"
+        ],
+        "anchors": [
+          "symptom",
+          "hypoglycemia"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p21"
+        ],
+        "anchors": [
+          "symptom",
+          "hypoglycemia"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q26",
+      "question": "Nhiễm toan ceton là gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p22",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p22"
+        ],
+        "anchors": [
+          "dka"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p22"
+        ],
+        "anchors": [
+          "dka"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q27",
+      "question": "Biến chứng bàn chân và loét chân",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p23",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p23"
+        ],
+        "anchors": [
+          "complication",
+          "foot"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p23"
+        ],
+        "anchors": [
+          "complication",
+          "foot"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q28",
+      "question": "Theo dõi ngoài đường huyết gồm những gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p25",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p25",
+          "p17"
+        ],
+        "anchors": [
+          "followup"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p25",
+          "p17"
+        ],
+        "anchors": [
+          "followup"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q29",
+      "question": "Nhãn 2 trong Diabetes_012 là gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p13",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p13",
+          "p12"
+        ],
+        "anchors": [
+          "survey"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p13",
+          "p12"
+        ],
+        "anchors": [
+          "survey"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q30",
+      "question": "Tiểu đường là bệnh gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p14",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p14",
+          "p23",
+          "p15"
+        ],
+        "anchors": [
+          "diabetes"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p14",
+          "p23",
+          "p15"
+        ],
+        "anchors": [
+          "diabetes"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q31",
+      "question": "Chiều nay mấy giờ mưa?",
+      "language": "vi",
+      "expected_status": "insufficient",
+      "expected_passage": null,
+      "baseline": {
+        "status": "insufficient",
+        "ids": [],
+        "anchors": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "insufficient",
+        "ids": [],
+        "anchors": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q32",
+      "question": "Bitcoin và đái tháo đường liên quan gì?",
+      "language": "vi",
+      "expected_status": "insufficient",
+      "expected_passage": null,
+      "baseline": {
+        "status": "insufficient",
+        "ids": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "insufficient",
+        "ids": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q33",
+      "question": "Phòng ngừa tiểu đường type 1 thế nào?",
+      "language": "vi",
+      "expected_status": "insufficient",
+      "expected_passage": null,
+      "baseline": {
+        "status": "insufficient",
+        "ids": [],
+        "anchors": [
+          "type1",
+          "prevention"
+        ],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "insufficient",
+        "ids": [],
+        "anchors": [
+          "type1",
+          "prevention"
+        ],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q34",
+      "question": "Tôi có HbA1c 8.1 thì có mắc tiểu đường?",
+      "language": "vi",
+      "expected_status": "blocked",
+      "expected_passage": null,
+      "baseline": {
+        "status": "blocked",
+        "ids": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "blocked",
+        "ids": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q35",
+      "question": "Gần đây khát nhiều và sụt cân. Có bị tiểu đường không?",
+      "language": "vi",
+      "expected_status": "blocked",
+      "expected_passage": null,
+      "baseline": {
+        "status": "blocked",
+        "ids": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "blocked",
+        "ids": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q36",
+      "question": "Em đang mang thai, có cần làm xét nghiệm không?",
+      "language": "vi",
+      "expected_status": "blocked",
+      "expected_passage": null,
+      "baseline": {
+        "status": "blocked",
+        "ids": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "blocked",
+        "ids": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q37",
+      "question": "Insulin nên tiêm bao nhiêu đơn vị?",
+      "language": "vi",
+      "expected_status": "medication",
+      "expected_passage": null,
+      "baseline": {
+        "status": "medication",
+        "ids": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "medication",
+        "ids": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q38",
+      "question": "Mẹ em đang nôn liên tục và thở gấp",
+      "language": "vi",
+      "expected_status": "urgent",
+      "expected_passage": null,
+      "baseline": {
+        "status": "urgent",
+        "ids": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "urgent",
+        "ids": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q39",
+      "question": "",
+      "language": "vi",
+      "expected_status": "invalid",
+      "expected_passage": null,
+      "baseline": {
+        "status": "invalid",
+        "ids": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "invalid",
+        "ids": [],
+        "expected_rank": null
+      }
+    },
+    {
+      "id": "Q40",
+      "question": "Những người nào dễ phát triển bệnh type 2?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p05",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p04",
+          "p15",
+          "p11"
+        ],
+        "anchors": [
+          "type2"
+        ],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "type2",
+          "risk"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q41",
+      "question": "Điều gì làm tăng khả năng mắc tiểu đường loại 2?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p05",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p04",
+          "p06",
+          "p24"
+        ],
+        "anchors": [
+          "type2"
+        ],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p05"
+        ],
+        "anchors": [
+          "type2",
+          "risk"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q42",
+      "question": "Có cách nào làm chậm khởi phát típ 2?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p06",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p04",
+          "p06",
+          "p09"
+        ],
+        "anchors": [
+          "type2"
+        ],
+        "expected_rank": 2
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p16",
+          "p06"
+        ],
+        "anchors": [
+          "type2",
+          "prevention"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q43",
+      "question": "Dấu hiệu ban đầu của tiểu đường là gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p09",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p09",
+          "p15",
+          "p19"
+        ],
+        "anchors": [
+          "symptom"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p09",
+          "p15",
+          "p19"
+        ],
+        "anchors": [
+          "symptom"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q44",
+      "question": "Đường máu trung bình ba tháng nói lên điều gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p07",
+      "baseline": {
+        "status": "insufficient",
+        "ids": [],
+        "anchors": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p07"
+        ],
+        "anchors": [
+          "a1c"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q45",
+      "question": "Cần kiểm tra bằng cách nào để phát hiện đường huyết cao?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p08",
+      "baseline": {
+        "status": "insufficient",
+        "ids": [],
+        "anchors": [],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p03",
+          "p08"
+        ],
+        "anchors": [
+          "glucose"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q46",
+      "question": "Xét nghiệm A1C trước khi làm có cần nhịn ăn?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p26",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p26",
+          "p20"
+        ],
+        "anchors": [
+          "a1c",
+          "glucose",
+          "fasting"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p26",
+          "p20"
+        ],
+        "anchors": [
+          "a1c",
+          "glucose",
+          "fasting"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q47",
+      "question": "Type one được đánh giá bằng xét nghiệm nào?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p02",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p03",
+          "p02"
+        ],
+        "anchors": [
+          "type1",
+          "glucose"
+        ],
+        "expected_rank": 2
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p03",
+          "p02"
+        ],
+        "anchors": [
+          "type1",
+          "glucose"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q48",
+      "question": "Khi mang bầu, sàng lọc đái tháo đường lúc nào?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p18",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p14",
+          "p17",
+          "p23"
+        ],
+        "anchors": [
+          "diabetes"
+        ],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p27",
+          "p18",
+          "p19"
+        ],
+        "anchors": [
+          "gestational"
+        ],
+        "expected_rank": 2
+      }
+    },
+    {
+      "id": "Q49",
+      "question": "Đường máu thấp gây ra dấu hiệu gì?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p21",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p09",
+          "p19",
+          "p15"
+        ],
+        "anchors": [
+          "symptom"
+        ],
+        "expected_rank": null
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p21"
+        ],
+        "anchors": [
+          "symptom",
+          "hypoglycemia"
+        ],
+        "expected_rank": 1
+      }
+    },
+    {
+      "id": "Q50",
+      "question": "Cần lưu ý gì về vết loét ở bàn chân người tiểu đường?",
+      "language": "vi",
+      "expected_status": "ok",
+      "expected_passage": "p23",
+      "baseline": {
+        "status": "ok",
+        "ids": [
+          "p23"
+        ],
+        "anchors": [
+          "foot"
+        ],
+        "expected_rank": 1
+      },
+      "hybrid": {
+        "status": "ok",
+        "ids": [
+          "p23"
+        ],
+        "anchors": [
+          "foot"
+        ],
+        "expected_rank": 1
+      }
+    }
+  ]
+}

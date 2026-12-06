@@ -1,20 +1,42 @@
-"""Local extractive graph RAG. All answer text and citations come from Neo4j."""
+"""Local graph retrieval and evidence ranking; answer composition is handled by ExplanationAgent."""
 import json
 import os
 import re
 import unicodedata
 from pathlib import Path
 
+import numpy as np
 from neo4j import GraphDatabase, READ_ACCESS, Query
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 ROOT = Path(__file__).resolve().parents[1]
-RETRIEVE = (ROOT / "knowledge_base/cypher/retrieve.cypher").read_text(encoding="utf-8")
+RETRIEVE_PATH = ROOT / "knowledge_base/cypher/retrieve.cypher"
+if not RETRIEVE_PATH.is_file():
+    # Support the current project layout, where the query is stored at the
+    # knowledge_base root, while remaining compatible with the documented layout.
+    RETRIEVE_PATH = ROOT / "knowledge_base/retrieve.cypher"
+RETRIEVE = RETRIEVE_PATH.read_text(encoding="utf-8")
 LOCAL_RUNTIME = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "DiabetesHybridRuntime"
 DESKTOP_SETTINGS = LOCAL_RUNTIME / "neo4j-desktop.json"
 CONTEXT_TOPICS = {"type1", "type2", "gestational"}
 FOLLOW_UP = ("còn", "vậy", "thế", "what about", "and", "how about", "how is it")
 SPECIAL_TOPICS = {"fasting", "threshold", "foot", "hypoglycemia", "dka", "followup"}
+EXTRA_QUERY_ALIASES = {
+    "risk": ("ai co kha nang", "de phat trien", "tang kha nang mac", "who is likely to develop", "higher chance of"),
+    "prevention": ("lam cham khoi phat", "giam kha nang mac", "han che nguy co", "delay the onset", "lower the chance of"),
+    "symptom": ("bieu hien", "dau hieu ban dau", "nhan biet qua dau hieu", "warning signs", "early signs"),
+    "glucose": ("kiem tra duong mau", "phat hien duong huyet cao", "thu duong huyet", "blood sugar test", "check blood glucose"),
+    "a1c": ("duong mau trung binh", "chi so duong huyet trung binh", "average glucose over time", "three month blood sugar"),
+    "fasting": ("nhin an truoc xet nghiem", "can nhin doi khong", "fast before testing", "fasting requirement"),
+    "type1": ("type one", "dai thao duong tu mien", "the autoimmune type", "autoimmune diabetes"),
+    "gestational": ("mang bau", "luc mang thai", "during pregnancy", "pregnancy diabetes screening"),
+    "hypoglycemia": ("duong mau thap", "ha duong", "low glucose", "low blood sugar signs"),
+    "foot": ("vet loet o chan", "cham soc ban chan", "foot wound", "foot ulcer care"),
+}
+COMMON_QUERY_WORDS = {
+    "ai", "co", "cua", "duoc", "gi", "la", "nao", "nhu", "sao", "the", "ve", "va", "den",
+    "the", "a", "an", "is", "are", "do", "does", "how", "what", "which", "to", "of", "in",
+}
 RETRIEVAL_MESSAGES = {
     "vi": ("Neo4j chưa có dữ liệu. Hãy chạy lệnh nạp kho tri thức.",
            "Bạn muốn hỏi về triệu chứng, xét nghiệm, phòng ngừa hay biến chứng?",
@@ -40,6 +62,112 @@ def normalize_question(text):
                   r"\1 \2 \3 \1 \4", normalize(text))
 
 
+def resolve_anchors(question, concepts, context=None, *, expand=True):
+    """Resolve curated concept aliases, including a small explicit paraphrase map."""
+    cleaned = normalize_question(question)
+    anchors = [c["id"] for c in concepts if any(phrase_in(cleaned, a) for a in c["aliases"])]
+    if expand:
+        anchors.extend(concept for concept, phrases in EXTRA_QUERY_ALIASES.items()
+                       if any(phrase_in(cleaned, phrase) for phrase in phrases))
+    if context in CONTEXT_TOPICS and anchors and not (CONTEXT_TOPICS & set(anchors)):
+        if any(cleaned.startswith(normalize(p) + " ") for p in FOLLOW_UP):
+            anchors.append(context)
+    if "prevention" in anchors and any(phrase_in(cleaned, p) for p in (
+            "giảm nguy cơ", "phòng ngừa", "ngăn ngừa", "prevent", "prevention", "lam cham khoi phat",
+            "giam kha nang mac", "han che nguy co", "delay the onset", "lower the chance of")):
+        anchors = [anchor for anchor in anchors if anchor != "risk"]
+    if "diabetes" in anchors and len(anchors) > 1:
+        anchors.remove("diabetes")
+    return cleaned, list(dict.fromkeys(anchors))
+
+
+def expanded_scoring_query(cleaned, anchors):
+    terms = [cleaned]
+    for concept in anchors:
+        terms.extend(phrase for phrase in EXTRA_QUERY_ALIASES.get(concept, ())
+                     if phrase_in(cleaned, phrase))
+    return " ".join(terms)
+
+
+def bm25_scores(query, documents, k1=1.5, b=0.75):
+    """Small-corpus Okapi BM25 scores over normalized word tokens."""
+    tokenize = lambda text: [word for word in normalize(text).split() if word not in COMMON_QUERY_WORDS]
+    doc_tokens = [tokenize(text) for text in documents]
+    query_terms = set(tokenize(query))
+    if not doc_tokens or not query_terms:
+        return np.zeros(len(documents), dtype=float)
+    lengths = np.asarray([len(doc) for doc in doc_tokens], dtype=float)
+    average_length = max(float(lengths.mean()), 1.0)
+    document_frequency = {term: sum(term in set(doc) for doc in doc_tokens) for term in query_terms}
+    scores = []
+    count = len(doc_tokens)
+    for doc, length in zip(doc_tokens, lengths, strict=True):
+        frequencies = {}
+        for term in doc:
+            if term in query_terms:
+                frequencies[term] = frequencies.get(term, 0) + 1
+        score = 0.0
+        for term, frequency in frequencies.items():
+            df = document_frequency[term]
+            inverse = np.log(1 + (count - df + 0.5) / (df + 0.5))
+            denominator = frequency + k1 * (1 - b + b * length / average_length)
+            score += inverse * frequency * (k1 + 1) / denominator
+        scores.append(score)
+    return np.asarray(scores, dtype=float)
+
+
+def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid"):
+    """Rank graph-constrained passages with lexical and graph evidence."""
+    if not rows:
+        return []
+    corpus = [normalize(f"{row['title']} {row['text']}") for row in rows]
+    char_vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5))
+    char_matrix = char_vectorizer.fit_transform(corpus)
+    char_scores = (char_matrix @ char_vectorizer.transform([cleaned]).T).toarray().ravel()
+    word_scores = np.zeros(len(rows), dtype=float)
+    bm25 = np.zeros(len(rows), dtype=float)
+    if strategy == "hybrid":
+        word_vectorizer = TfidfVectorizer(analyzer="word", ngram_range=(1, 2),
+                                          token_pattern=r"(?u)\b\w+\b")
+        word_matrix = word_vectorizer.fit_transform(corpus)
+        word_scores = (word_matrix @ word_vectorizer.transform([cleaned]).T).toarray().ravel()
+        bm25 = bm25_scores(expanded_scoring_query(cleaned, anchors), corpus)
+        if bm25.max() > 0:
+            bm25 = bm25 / bm25.max()
+        lexical_scores = 0.50 * char_scores + 0.20 * word_scores + 0.30 * bm25
+    else:
+        lexical_scores = char_scores
+
+    for index, (row, lexical) in enumerate(zip(rows, lexical_scores, strict=True)):
+        direct = {path["id"] for path in row["paths"] if path["distance"] == 0}
+        topic_anchors = set(anchors) - CONTEXT_TOPICS - {"diabetes"}
+        priority = topic_anchors & SPECIAL_TOPICS
+        if priority:
+            topic_anchors = priority
+        focused = set(row["focus"]) & (topic_anchors or set(anchors))
+        graph_bonus = 0.25 * len(direct) + 0.30 * len(focused)
+        source_bonus = 0.03 if row["source"]["tier"] == "Public health" else 0.0
+        row["score"] = round(float(lexical) + graph_bonus + source_bonus, 4)
+        row["retrieval_diagnostics"] = {
+            "char_tfidf": round(float(char_scores[index]), 4),
+            "word_tfidf": round(float(word_scores[index]), 4),
+            "bm25": round(float(bm25[index]), 4),
+            "graph_bonus": round(float(graph_bonus), 4),
+            "source_bonus": round(float(source_bonus), 4),
+        }
+        reasons = []
+        if direct:
+            reasons.append("direct_graph_link")
+        if focused:
+            reasons.append("focus_match")
+        if lexical > 0:
+            reasons.append("hybrid_lexical_match" if strategy == "hybrid" else "character_tfidf_match")
+        if source_bonus:
+            reasons.append("public_health_priority")
+        row["retrieval_reasons"] = reasons
+    return sorted(rows, key=lambda row: (-row["score"], row["id"]))
+
+
 def connect():
     if DESKTOP_SETTINGS.is_file():
         settings = json.loads(DESKTOP_SETTINGS.read_text(encoding="utf-8-sig"))
@@ -62,8 +190,10 @@ def connect():
 
 
 class GraphRAG:
-    def __init__(self, driver):
+    def __init__(self, driver, *, ranking_strategy="hybrid", expand_queries=True):
         self.driver = driver
+        self.ranking_strategy = ranking_strategy
+        self.expand_queries = expand_queries
 
     def query(self, statement, **params):
         with self.driver.session(database=os.getenv("NEO4J_DATABASE", "neo4j"),
@@ -76,45 +206,29 @@ class GraphRAG:
         return {"ready": any(row["label"] == "Passage" for row in nodes),
                 "nodes": nodes, "edges": edges}
 
-    def answer(self, question, context=None, language="en"):
+    def answer(self, question, context=None, language="en", *, ranking_strategy=None,
+               expand_queries=None, excluded_source_url=""):
         messages = RETRIEVAL_MESSAGES[language]
         concepts = self.query("MATCH (c:Concept) RETURN c.id AS id, c.aliases AS aliases ORDER BY c.id")
-        cleaned = normalize_question(question)
+        use_expansion = self.expand_queries if expand_queries is None else expand_queries
+        strategy = self.ranking_strategy if ranking_strategy is None else ranking_strategy
+        cleaned, anchors = resolve_anchors(question, concepts, context, expand=use_expansion)
         if not concepts:
             return {"status": "empty_graph", "message": messages[0]}
-        anchors = [c["id"] for c in concepts if any(phrase_in(cleaned, a) for a in c["aliases"])]
-        if context in CONTEXT_TOPICS and anchors and not (CONTEXT_TOPICS & set(anchors)):
-            if any(cleaned.startswith(normalize(p) + " ") for p in FOLLOW_UP):
-                anchors.append(context)
-        if "prevention" in anchors and any(phrase_in(cleaned, p) for p in ("giảm nguy cơ", "phòng ngừa", "ngăn ngừa", "prevent", "prevention")):
-            anchors = [anchor for anchor in anchors if anchor != "risk"]
-        # Suppress the generic diabetes alias when there is a specific topic.
-        if "diabetes" in anchors and len(anchors) > 1:
-            anchors.remove("diabetes")
         if not anchors or (anchors == ["diabetes"] and any(phrase_in(cleaned, p) for p in ("thế nào", "có sao không", "nguy hiểm không", "is it serious"))):
             return {"status": "insufficient", "message": messages[1]}
-        rows = self.query(RETRIEVE, anchors=anchors, language=language)
+        rows = self.query(RETRIEVE, anchors=anchors, language=language,
+                          excluded_source_url=excluded_source_url or "")
         if not rows:
             return {"status": "insufficient", "message": messages[2]}
 
-        # Fit sparse character TF-IDF on this small candidate set. Alias
-        # grounding and graph distance are independent of lexical similarity.
-        corpus = [normalize(f"{p['title']} {p['text']}") for p in rows]
-        vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5))
-        vectors = vectorizer.fit_transform(corpus)
-        lexical = (vectors @ vectorizer.transform([cleaned]).T).toarray().ravel()
+        rows = rank_candidates(rows, cleaned, anchors, strategy=strategy)
         specific = set(anchors) & CONTEXT_TOPICS
         topic_anchors = set(anchors) - CONTEXT_TOPICS - {"diabetes"}
         priority = topic_anchors & SPECIAL_TOPICS
         if priority:
             topic_anchors = priority
-        for row, similarity in zip(rows, lexical, strict=True):
-            direct = {path["id"] for path in row["paths"] if path["distance"] == 0}
-            focused = set(row["focus"]) & (topic_anchors or set(anchors))
-            row["score"] = round(float(similarity) + 0.25 * len(direct) +
-                                 0.30 * len(focused) +
-                                 (0.03 if row["source"]["tier"] == "Public health" else 0), 4)
-        ordered = sorted(rows, key=lambda row: (-row["score"], row["id"]))
+        ordered = rows
         if specific == {"type1", "type2"} and not topic_anchors:
             focused = [row for row in ordered if set(row["focus"]) & specific]
             ordered = focused if focused else ordered
@@ -151,5 +265,7 @@ class GraphRAG:
         if "fasting" in priority:
             evidence.sort(key=lambda row: row["source"]["tier"] != "Public health")
         return {"status": "ok", "anchors": anchors, "evidence": evidence,
+                "retrieval_method": ("char TF-IDF + graph evidence" if strategy == "legacy" else
+                                     "char TF-IDF + word TF-IDF + BM25 + graph evidence"),
                 "context": next(iter(specific)) if len(specific) == 1 else None}
 

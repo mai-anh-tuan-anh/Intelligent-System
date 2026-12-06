@@ -9,6 +9,7 @@ CALL (anchor) {
   RETURN p, anchor.id AS matched, 1 AS distance
 }
 MATCH (p)-[:FROM_SOURCE]->(source:Source)
+WHERE $excluded_source_url = '' OR source.url <> $excluded_source_url
 WITH p, source, collect(DISTINCT {id: matched, distance: distance}) AS paths
 OPTIONAL MATCH (left:Concept)-[r]->(right:Concept)
 WHERE r.passage_id = p.id

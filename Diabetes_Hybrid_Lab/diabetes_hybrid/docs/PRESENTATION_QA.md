@@ -30,7 +30,7 @@
 
 ### Q7. What code implements the RAG-KB?
 
-**Answer.** [rag.py](../core/rag.py) matches Vietnamese and English aliases and ranks Neo4j evidence. [retrieve.cypher](../knowledge_base/cypher/retrieve.cypher) performs the parameterized graph traversal. Character TF-IDF measures lexical similarity. Graph edges preserve semantic structure and traceable evidence. The application uses extractive answers. There is no generative LLM in this version.
+**Answer.** [rag.py](../core/rag.py) matches Vietnamese and English aliases plus a small curated set of paraphrases. [retrieve.cypher](../knowledge_base/retrieve.cypher) performs the parameterized graph traversal. The hybrid ranker combines character and word TF-IDF, BM25, graph-topic evidence, and source tier; this build has no embedding model or vector index. By default the chat returns the highest-ranked passage. An optional local Ollama stage in the Explanation Agent can draft an answer from the retrieved passages and must cite displayed `[S1]` labels; if it is unavailable or returns invalid labels, the app falls back to extractive text. This citation check does not verify semantic entailment. The [50-question retrieval benchmark](retrieval_question_bank.json) compares ranking on Hit@1, Hit@3, MRR, scope handling, and unsupported-answer behavior; it is not a clinical validation.
 
 ### Q8. How does the assistant handle a follow-up?
 
@@ -62,7 +62,7 @@
 
 ### Q14. What does each agent do?
 
-**Answer.** Coordinator selects the requested branch. Data Agent validates the synthetic survey input. Prediction Agent applies the trained PyTorch model. Rule Agent checks both question scope and score separation. Knowledge Agent retrieves graph evidence. Explanation Agent combines these results into a report with separate predictions, rules, evidence, review status, and limitations. Monitoring publishes a privacy-filtered trace with status, evidence identifiers, version, and latency.
+**Answer.** Coordinator selects the requested branch. Data Agent validates the synthetic survey input. Prediction Agent applies the trained PyTorch model. Rule Agent checks question scope and score separation. Knowledge Agent retrieves graph evidence. Explanation Agent checks sources and composes the response, using extractive text by default or the optional local Ollama generator for evidence-based wording. It also returns separate predictions, rules, evidence, review status, and limitations. Monitoring publishes a privacy-filtered trace with status, evidence identifiers, version, and latency.
 
 ### Q15. Which demonstrations should be shown?
 
@@ -70,7 +70,7 @@
 
 ### Q16. How was it evaluated, and what would clinical deployment require?
 
-**Answer.** The experiments use held-out splits. The assistant tests cover retrieval, provenance, bilingual retrieval, follow-up context, unsupported questions, medication requests, and emergency routing. Tests are drawn from the curated knowledge coverage. Clinical deployment would require a defined indication, representative patient-level datasets, external and prospective validation, oversight by clinical professionals, and a validated process for monitoring errors. [Verification results](../artifacts/demo_verification.json)
+**Answer.** The experiments use held-out splits. The retrieval benchmark measures passage ranking and scope handling; the optional [response-evaluation runner](../experiments/evaluate_responses.py) records answer mode, cited passage IDs, routing and latency, and exports a CSV for human scoring. It does not automatically establish semantic correctness, source entailment, or clinical safety. Clinical deployment would require a defined indication, representative patient-level datasets, external and prospective validation, oversight by clinical professionals, and a validated process for monitoring errors. [Verification results](../artifacts/demo_verification.json)
 
 ### Q17. What happens when the result is uncertain or the sources disagree?
 

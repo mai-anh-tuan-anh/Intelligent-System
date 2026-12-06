@@ -187,7 +187,7 @@ Kết quả giúp kiểm tra **vì sao đoạn phù hợp** và **nguồn của 
 
 Retrieval-Augmented Generation bổ sung một bước truy xuất tri thức trước lúc sinh câu trả lời. Bộ truy xuất chọn các đoạn liên quan từ kho ngoài. LLM nhận câu hỏi và các đoạn đó để tổng hợp câu trả lời. Điều này giúp cập nhật kho dữ liệu độc lập với mô hình và tạo điều kiện đối chiếu nguồn. Chất lượng vẫn phụ thuộc vào đoạn được truy xuất và việc mô hình tuân theo bằng chứng.
 
-Project của em thực hiện bước truy xuất và **trả lời theo hướng trích xuất**. Hệ thống chọn nội dung đã biên soạn trong kho và trả kèm nguồn. Khâu sinh văn bản bằng LLM thuộc kiến trúc RAG tổng quát. [Bài báo RAG của Lewis và cộng sự](https://papers.nips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html)
+Project có chế độ mặc định **trả lời trích xuất** và một chế độ **sinh câu trả lời tùy chọn bằng Ollama chạy cục bộ**. Khi được cấu hình, Explanation Agent gửi câu hỏi cùng các passage đã truy xuất cho LLM; đầu ra phải dùng nhãn nguồn `[S1]` hợp lệ, nếu không hệ thống quay về trích đoạn gốc. LLM chỉ diễn đạt lại bằng chứng được truy xuất; dấu trích dẫn hợp lệ không tự chứng minh tính đúng đắn của mọi nhận định. [Bài báo RAG của Lewis và cộng sự](https://papers.nips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html)
 
 ### Câu 26. Kiến trúc RAG đầy đủ
 
@@ -207,7 +207,7 @@ Project kết hợp **đồ thị để chọn và giải thích ứng viên** v
 
 ### Câu 28. Neo4j và RAG được tích hợp vào trợ lý tiểu đường thế nào?
 
-`GraphRAG.answer()` chuẩn hóa câu hỏi, đối chiếu các cách gọi để nhận diện khái niệm rồi đưa các ID vào tham số `$anchors` của Cypher. Neo4j trả đoạn ứng viên, quan hệ và URL. Python xếp hạng. Explanation Agent kiểm tra nguồn và trả đoạn đứng đầu cùng bằng chứng. Khi nguồn có nhận định gắn nhãn mâu thuẫn trong cùng phạm vi, hệ thống chuyển sang trạng thái cần xem xét. Với câu hỏi cá nhân hoặc về liều thuốc, Rule Agent định tuyến trước khi truy xuất. [Mã RAG](../core/rag.py) · [Cypher dùng lúc chạy](../knowledge_base/cypher/retrieve.cypher)
+`GraphRAG.answer()` chuẩn hóa câu hỏi, nhận diện các bí danh và một tập cách diễn đạt được biên tập, rồi truyền ID vào tham số `$anchors` của Cypher. Neo4j trả các đoạn ứng viên, quan hệ và URL. Python xếp hạng bằng TF-IDF ký tự, TF-IDF từ, BM25, độ khớp graph và nhóm nguồn; project không dùng embedding model hay vector index. Explanation Agent kiểm tra nguồn; mặc định trả đoạn đứng đầu, còn khi cấu hình `DIABETES_LLM_MODEL` thì gửi các đoạn đó cùng câu hỏi đến Ollama cục bộ để diễn đạt câu trả lời có nhãn nguồn. Nếu Ollama không sẵn sàng hoặc nhãn nguồn không hợp lệ, hệ thống quay về trích xuất. Bộ 50 câu hỏi đánh giá retrieval; semantic accuracy và mức độ entailment của câu trả lời LLM vẫn cần người có chuyên môn xem xét. Với câu hỏi cá nhân hoặc về liều thuốc, Rule Agent định tuyến trước khi truy xuất. [Mã RAG](../core/rag.py) · [Mã sinh tùy chọn](../core/generation.py) · [Cypher dùng lúc chạy](../knowledge_base/retrieve.cypher) · [Bộ câu hỏi](../tests/retrieval_question_bank.json) · [Kết quả retrieval](../artifacts/retrieval_benchmark.md)
 
 ## Phần 4. Intelligent Agents và Multi Agent Systems
 
@@ -290,7 +290,7 @@ Trong một lượt kiểm tra với hồ sơ B và checkpoint gốc, ba điểm
 
 ### Câu 43. Kiến trúc tổng thể của Diabetes Hybrid Lab và lý do dùng MAS
 
-Kiến trúc là **điều phối tập trung**. Flask nhận yêu cầu và chuyển cho Coordinator. Nhánh mô hình gồm xác thực hồ sơ, suy luận và kiểm tra điểm. Nhánh tri thức gồm kiểm tra phạm vi, truy xuất Neo4j và kiểm tra nguồn. Explanation Agent tập hợp đầu ra trong một báo cáo. Monitoring Agent ghi trace cho cả lượt.
+Kiến trúc là **điều phối tập trung**. Flask nhận yêu cầu và chuyển cho Coordinator. Nhánh mô hình gồm xác thực hồ sơ, suy luận và kiểm tra điểm. Nhánh tri thức gồm kiểm tra phạm vi, truy xuất Neo4j và kiểm tra nguồn; Explanation Agent mặc định trả đoạn trích, hoặc dùng Ollama cục bộ tùy cấu hình để diễn đạt câu trả lời từ bằng chứng. Monitoring Agent ghi trace cho cả lượt.
 
 Em chọn MAS vì từng công việc có đầu vào và đầu ra rõ ràng. Ví dụ, lỗi kết nối Neo4j có thể được ghi ở nhánh tri thức trong khi mô hình cục bộ vẫn trả điểm. Người xem có thể theo dõi riêng bước nào thực hiện và bước nào lỗi. Đổi lại, thiết kế cần giao diện thông điệp và coordinator để quản lý thứ tự. [Sơ đồ luồng](../artifacts/figures/01_agent_flow.png) · [Sơ đồ tuần tự](../artifacts/figures/09_sequence_diagram.png)
 
@@ -303,47 +303,47 @@ Em chọn MAS vì từng công việc có đầu vào và đầu ra rõ ràng. V
 | **Prediction Agent** | Vector hợp lệ và checkpoint | Ba điểm, nhãn khảo sát và phiên bản. Rule Agent dùng các điểm để xem độ chênh. |
 | **Rule Agent** | Câu hỏi hoặc kết quả mô hình | Trạng thái cho phép truy xuất, hướng dẫn tiếp theo hoặc cờ cần xem xét |
 | **Knowledge Agent** | Câu hỏi đã qua kiểm tra và ngữ cảnh | Gọi RAG và Neo4j để lấy đoạn trích, nguồn, hoặc báo kho chưa sẵn sàng |
-| **Explanation Agent** | Kết quả mô hình, luật và bằng chứng | Kiểm tra nguồn và tạo báo cáo có điểm, phần tri thức, trạng thái cần xem xét và giới hạn |
+| **Explanation Agent** | Kết quả mô hình, luật và bằng chứng | Kiểm tra nguồn; trả đoạn trích mặc định hoặc dùng Ollama cục bộ tùy cấu hình để diễn đạt câu trả lời có nhãn nguồn; tạo báo cáo và giới hạn |
 | **Monitoring Agent** | Thông điệp tại từng bước | Trace với mã yêu cầu, trạng thái, thời gian, phiên bản và mã bằng chứng |
 
 [Mã của bảy tác tử](../core/agents.py)
 
 ### Câu 45. Mô hình được tích hợp và truyền kết quả giữa các tác tử ra sao?
 
-Ở chế độ dự đoán hoặc kết hợp, Coordinator gọi Data Agent. Nếu dữ liệu hợp lệ, nó truyền thông điệp chứa vector đặc trưng cho **Prediction Agent**. Prediction Agent gọi `Predictor.predict()` trên checkpoint đã chọn. Kết quả đi vào một `Message` cùng `request_id`, trạng thái, điểm, nhãn và phiên bản. Rule Agent đọc hai điểm cao nhất và tạo cờ `review_required` khi độ chênh nhỏ hơn **0,10** theo quy tắc demo. Explanation Agent nhận cả điểm và kết quả quy tắc để ghi báo cáo. [Mã điều phối](../core/agents.py)
+Ở chế độ dự đoán hoặc kết hợp, Coordinator gọi Data Agent. Nếu dữ liệu hợp lệ, nó truyền thông điệp chứa vector đặc trưng cho **Prediction Agent**. Prediction Agent gọi `Predictor.predict()` trên checkpoint đã chọn. Kết quả đi vào một `Message` cùng `request_id`, trạng thái, điểm, nhãn và phiên bản. Rule Agent đọc hai điểm cao nhất và tạo cờ `review_required` khi độ chênh nhỏ hơn **0,10** theo quy tắc demo. Explanation Agent nhận kết quả này cùng bằng chứng truy xuất; LLM cục bộ, nếu được cấu hình, chỉ dùng để tạo câu trả lời giáo dục và không thay thế MLP dự đoán. [Mã điều phối](../core/agents.py)
 
 ### Câu 46. Em dùng Neo4j và Knowledge Graph ở đâu?
 
 Trình diễn ba nhãn **Concept**, **Passage** và **Source**. Một passage nối chủ đề qua `ABOUT` và nơi xuất bản qua `FROM_SOURCE`. Giữa các concept còn có quan hệ ngữ nghĩa như `CLASSIFIED_WITH`. Builder đọc **22 tệp nguồn** và tạo **21 concept, 27 passage** trong bộ dữ liệu của project. Tổng số nút mà Desktop hiển thị có thể lớn hơn nếu database chứa dữ liệu đã nạp trước đó.
 
-Trong Neo4j Desktop, chọn database đã nạp kho rồi chạy truy vấn minh họa ở **câu 24**. Mở kết quả đồ thị để chỉ ba nút và mở dạng bảng để đọc URL Vinmec. Sau đó mở truy vấn thực thi để chỉ biến `$anchors` mà Python truyền từ câu hỏi. [Tệp nạp Neo4j](../knowledge_base/cypher/kb_diabet.cypher) · [Ví dụ demo](../knowledge_base/cypher/examples.cypher) · [Truy vấn thực thi](../knowledge_base/cypher/retrieve.cypher)
+Trong Neo4j Desktop, chọn database đã nạp kho rồi chạy truy vấn minh họa ở **câu 24**. Mở kết quả đồ thị để chỉ ba nút và mở dạng bảng để đọc URL Vinmec. Sau đó mở truy vấn thực thi để chỉ biến `$anchors` mà Python truyền từ câu hỏi. [Tệp nạp Neo4j](../knowledge_base/cypher/kb_diabet.cypher) · [Ví dụ demo](../knowledge_base/cypher/examples.cypher) · [Truy vấn thực thi](../knowledge_base/retrieve.cypher)
 
 ### Câu 47. Em tích hợp RAG và giảm câu trả lời thiếu căn cứ như thế nào?
 
-Rule Agent kiểm tra phạm vi trước. `GraphRAG.answer()` chuẩn hóa câu hỏi, tìm khái niệm theo các tên tương đương, truy vấn Neo4j bằng Cypher tham số hóa, rồi xếp hạng theo TF-IDF ký tự, khớp khái niệm và nhóm nguồn. Explanation Agent kiểm tra URL nguồn và chọn đoạn đứng đầu để hiển thị. Các đoạn còn lại xuất hiện trong **Nguồn và bằng chứng**. Cách trích xuất giúp đối chiếu câu trả lời trực tiếp với đoạn lưu trong Neo4j.
+Rule Agent kiểm tra phạm vi trước. `GraphRAG.answer()` chuẩn hóa câu hỏi, tìm khái niệm qua bí danh và một tập paraphrase được biên tập, truy vấn Neo4j bằng Cypher tham số hóa, rồi xếp hạng bằng TF-IDF ký tự, TF-IDF từ, BM25, bằng chứng graph và nhóm nguồn. Explanation Agent kiểm tra URL nguồn. Mặc định nó trả đoạn đứng đầu; khi Ollama cục bộ được cấu hình, nó gửi câu hỏi và các đoạn nguồn để tạo câu trả lời ngắn có nhãn `[S1]`. Nếu mô hình không sẵn sàng hoặc nhãn trích dẫn không hợp lệ, hệ thống dùng lại đoạn trích gốc. Giao diện cho xem chế độ trả lời, các passage và URL tương ứng. Nhãn trích dẫn được kiểm tra về định dạng/định danh, không phải kiểm chứng ngữ nghĩa.
 
-Hệ thống có thể trả trạng thái thiếu bằng chứng. Nếu các đoạn đã gắn nhãn chứa nhận định mâu thuẫn trong cùng phạm vi, hệ thống giữ danh sách nguồn và yêu cầu xem xét. Chất lượng vẫn phụ thuộc độ bao phủ và cách xếp hạng. Câu hỏi quá cụ thể đôi khi nhận đoạn cùng chủ đề nhưng chưa sát ý. [Mã retrieval](../core/rag.py) · [Mã kiểm tra và tổng hợp](../core/agents.py)
+Hệ thống có thể trả trạng thái thiếu bằng chứng. Nếu các đoạn đã gắn nhãn chứa nhận định mâu thuẫn trong cùng phạm vi, hệ thống không chọn một khẳng định mà yêu cầu xem xét. Bộ 50 câu hỏi, trong đó 41 câu có passage tham chiếu, ghi nhận Hit@3 tăng từ 85,4% lên 100% trên snapshot tri thức đã biên tập; kết quả này đánh giá retrieval, không chứng minh độ chính xác của câu trả lời sinh hay hiệu quả lâm sàng. Khi Ollama được cấu hình, `python -m experiments.evaluate_responses` ghi đầu ra từng câu, trạng thái, passage tham chiếu, nhãn trích dẫn và độ trễ; tệp CSV để người đánh giá chấm tính đúng, độ bám nguồn, trích dẫn và an toàn. [Mã retrieval](../core/rag.py) · [Mã sinh](../core/generation.py) · [Bộ 50 câu](../tests/retrieval_question_bank.json) · [Bộ đánh giá câu trả lời](../experiments/evaluate_responses.py) · [Kết quả retrieval](../artifacts/retrieval_benchmark.md)
 
 ### Câu 48. Luồng thực thi khi người dùng hỏi về tiểu đường
 
-Với **Chỉ hỏi đáp**, Flask nhận JSON rồi gọi Coordinator. Coordinator tạo mã yêu cầu và gọi Rule Agent. Nếu câu hỏi đủ điều kiện, Knowledge Agent truy xuất Neo4j. Explanation Agent kiểm tra nguồn và tạo báo cáo. Monitoring trả trace cùng mã yêu cầu. Prediction Agent chỉ được gọi khi người dùng chọn chế độ có chạy mô hình.
+Với **Chỉ hỏi đáp**, Flask nhận JSON rồi gọi Coordinator. Coordinator tạo mã yêu cầu và gọi Rule Agent. Nếu câu hỏi đủ điều kiện, Knowledge Agent truy xuất Neo4j. Explanation Agent kiểm tra nguồn rồi mặc định trả passage đứng đầu; nếu Ollama được cấu hình, agent có thể sinh câu trả lời ngắn kèm nhãn nguồn. Nếu sinh lỗi hoặc trích dẫn không hợp lệ, nó quay về passage. Monitoring trả trace cùng mã yêu cầu. Prediction Agent chỉ được gọi khi người dùng chọn chế độ có chạy mô hình.
 
-Với **Chạy cả hai nhánh**, Coordinator xử lý Data → Prediction → Rule kiểm tra điểm trước. Nếu có câu hỏi, nó tiếp tục Rule kiểm tra phạm vi → Knowledge khi được phép → Explanation. Điểm BRFSS và bằng chứng văn bản xuất hiện ở hai trường riêng trong báo cáo. Nếu hồ sơ đầu vào sai, Coordinator báo lỗi trước khi chạy các bước đó.
+Với **Chạy cả hai nhánh**, Coordinator xử lý Data → Prediction → Rule kiểm tra điểm trước. Nếu có câu hỏi, nó tiếp tục Rule kiểm tra phạm vi → Knowledge khi được phép → Explanation. Explanation Agent có thể dùng Ollama cục bộ nếu được bật; nếu không, nó trả passage trích xuất. Điểm BRFSS và bằng chứng văn bản xuất hiện ở hai trường riêng trong báo cáo. Nếu hồ sơ đầu vào sai, Coordinator báo lỗi trước khi chạy các bước đó.
 
 ### Câu 49. Kịch bản demo hoàn chỉnh
 
-1. Trong Neo4j Desktop bật instance **Diabetes**. Từ terminal ở thư mục chứa `app.py`, chạy `python app.py`. Kiểm tra [trạng thái kho](http://127.0.0.1:8012/api/graph) có `ready: true`.
+1. Trong Neo4j Desktop bật instance **Diabetes**. Nếu muốn thử sinh câu trả lời, khởi động Ollama và đặt `DIABETES_LLM_MODEL` (ví dụ `qwen3:4b`); nếu không, web giữ chế độ trích xuất mặc định. Từ terminal ở thư mục chứa `app.py`, chạy `python app.py`. Kiểm tra [trạng thái kho](http://127.0.0.1:8012/api/graph) có `ready: true`.
 2. Mở Query trong Desktop và chạy truy vấn ở câu 24 để chỉ `p02`, `type1` và URL Vinmec.
 3. Mở web, chọn **Hồ sơ B**, giữ **MLP gốc từ Assignment 4**, nhập **“Chẩn đoán tiểu đường type 1 bằng xét nghiệm nào?”** và bấm **Chạy cả hai nhánh**.
 4. Chỉ ba điểm khảo sát, mở **Nguồn và bằng chứng** để đối chiếu đoạn Vinmec trong kết quả, rồi cuộn tới **Trace tác tử**. Mô tả Data Agent, Prediction Agent, hai bước Rule, Knowledge Agent, Explanation và Monitoring theo đúng thứ tự.
-5. Nếu thầy hỏi về chuyển hướng, thử câu xin chỉ định liều. Chỉ trạng thái trong báo cáo và giải thích vì sao nhánh truy xuất giáo dục không được gọi cho tình huống đó.
+5. Nếu thầy hỏi về chuyển hướng, thử câu xin chỉ định liều. Chỉ trạng thái trong báo cáo và giải thích vì sao nhánh truy xuất giáo dục không được gọi cho tình huống đó. Với câu hỏi giáo dục, nếu LLM bật, chỉ nhãn `[S1]` trong câu trả lời và passage tương ứng; nếu tắt, chỉ trạng thái trích xuất. Không gọi đầu ra LLM đã được xác nhận y khoa.
 
 [Web demo](http://127.0.0.1:8012/#demo) · [Kịch bản chi tiết](DEMO_GUIDE_VI.md) · [Ảnh lượt chạy kết hợp](../demo/02_combined_vinmec.png)
 
 ### Câu 50. Em đánh giá hệ đa tác tử như thế nào?
 
 - **Mô hình.** Đánh giá trên tập test giữ riêng. Với BRFSS chia theo nhóm, báo cáo accuracy, macro-F1, ROC-AUC và recall từng lớp. Logistic Regression đạt macro-F1 **0,4249** và MLP đạt **0,4237**. Recall lớp tiền tiểu đường của hai mô hình lần lượt là **0,3253** và **0,2395**.
-- **Truy xuất và câu trả lời.** Có **39 ca hỏi đáp nội bộ**. Trong 30 ca có đoạn tham chiếu, **25/30** có đoạn đó ở hạng đầu và **30/30** có trong top 3. Các kiểm tra còn xem câu trả lời trích xuất có khớp đoạn đứng đầu và có URL được chấp nhận hay không. Chưa có bộ chấm độc lập của chuyên gia lâm sàng.
+- **Truy xuất và câu trả lời.** Bộ replay 50 câu có 41 câu với passage tham chiếu; hybrid đạt Hit@1 **0,7561**, Hit@3 **1,0000** và MRR **0,8780** trên snapshot đã biên tập. Phép thử tích hợp riêng có 39 câu, trong 30 câu tham chiếu thì **25/30** passage ở hạng đầu và **30/30** trong top 3. Script `python -m experiments.evaluate_responses` chạy khi Ollama được cấu hình, lưu đầu ra, nhãn passage, nhãn trích dẫn và latency, đồng thời tạo CSV chờ người đánh giá. Chưa có điểm semantic accuracy hoặc đánh giá của chuyên gia; không suy ra độ đúng y khoa từ Hit@k.
 - **Điều phối và độ tin cậy.** Kiểm tra hồ sơ sai, bỏ trống câu hỏi, lựa chọn checkpoint, mất kết nối Neo4j và mâu thuẫn bằng chứng giả lập. Trong phép thử 18 lượt với kết quả kỳ vọng đã định, luồng có Rule Agent đủ bước đạt **18/18**, còn truy xuất trực tiếp đạt **9/18**. Thí nghiệm này đo đúng trạng thái mong đợi trên các tình huống đã thiết kế.
 - **Độ trễ.** Monitoring ghi thời gian từng bước và toàn lượt. Có thể mở tệp kết quả để đọc median và p95 của lần chạy đã lưu. Các lần hỏi đáp trên máy cục bộ có thể chênh nhau tùy trạng thái kết nối, tải máy và nhánh xử lý.
 
@@ -353,6 +353,6 @@ Với **Chạy cả hai nhánh**, Coordinator xử lý Data → Prediction → R
 
 **Dữ liệu và mô hình.** BRFSS là dữ liệu khảo sát cắt ngang với nhãn tự báo cáo, có mất cân bằng lớp và giới hạn đại diện cho các quần thể khác. Điểm softmax chưa hiệu chuẩn. Nếu phát triển tiếp, cần đánh giá hiệu năng theo từng nhóm, hiệu chuẩn trên dữ liệu riêng và xác thực trên bộ dữ liệu ngoài phù hợp với mục đích sử dụng.
 
-**Tri thức và câu trả lời.** Kho tuyển chọn còn nhỏ. Khớp tên tương đương và TF-IDF có thể phản hồi quá chung với cách diễn đạt lạ hoặc câu có nhiều ý. Cần bổ sung câu hỏi kiểm tra độc lập, rà soát ngày và nguồn của từng đoạn, đánh giá chất lượng câu trả lời với người có chuyên môn và cải thiện cách tổng hợp nhiều đoạn.
+**Tri thức và câu trả lời.** Kho tuyển chọn còn nhỏ. Khớp tên tương đương và TF-IDF có thể phản hồi quá chung với cách diễn đạt lạ hoặc câu có nhiều ý. Ollama là tùy chọn cục bộ, không bật mặc định; nhãn trích dẫn được kiểm tra nhưng chưa xác nhận mỗi nhận định có được nguồn hỗ trợ. Cần chạy bộ đánh giá câu trả lời, để người có chuyên môn xem xét đầu ra, rà soát ngày/nguồn của từng đoạn và cải thiện cách tổng hợp nhiều đoạn.
 
-**Kiến trúc, an toàn và triển khai.** Khi mở rộng, cần kiểm soát quyền đọc/ghi Neo4j, giữ thông tin xác thực ngoài mã nguồn, lọc dữ liệu nhạy cảm khỏi log, dùng timeout phù hợp và đo tải trước khi triển khai. Các quy tắc hiện tại là quy tắc demo, còn nhận diện mâu thuẫn phụ thuộc đoạn đã gắn nhãn. Dự án hiện phục vụ học tập và trình diễn. Muốn dùng trong quy trình lâm sàng phải có xác thực, giám sát và quy trình chuyển người có chuyên môn phù hợp.
+**Kiến trúc, an toàn và triển khai.** Điều phối hiện dùng luật xác định trước, không phải policy học từ MDP; project chưa có reward signal đáng tin cậy để học cách xử lý yêu cầu sức khỏe. Ollama chỉ chạy tùy chọn trên máy cục bộ; citation marker không chứng minh câu trả lời được nguồn hỗ trợ. Khi mở rộng, cần kiểm soát quyền đọc/ghi Neo4j, giữ thông tin xác thực ngoài mã nguồn, lọc dữ liệu nhạy cảm khỏi log, dùng timeout phù hợp và đo tải trước khi triển khai. Các quy tắc hiện tại là quy tắc demo, còn nhận diện mâu thuẫn phụ thuộc đoạn đã gắn nhãn. Dự án hiện phục vụ học tập và trình diễn. Muốn dùng trong quy trình lâm sàng phải có xác thực, giám sát và quy trình chuyển người có chuyên môn phù hợp.

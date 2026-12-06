@@ -57,8 +57,9 @@ RETURN path, p.id AS passage_id, p.text_vi AS passage, s.url AS source_url;
 
 1. Mở [web demo](http://127.0.0.1:8011/#demo). Chọn **Chẩn đoán tiểu đường type 1 bằng xét nghiệm nào?** rồi bấm **Chỉ hỏi đáp**.
 2. Mở **Nguồn và bằng chứng**. Đối chiếu đoạn Vinmec với `p02` vừa mở trong Neo4j. Trong lần kiểm tra, kết quả xếp theo thứ tự `p03` (NIDDK), `p02` (Vinmec), `p22` (CDC).
-3. Mở [core/rag.py](../core/rag.py), tìm `GraphRAG.answer()` và lệnh `self.query(RETRIEVE, anchors=anchors, language=language)`. Python chuẩn hóa câu hỏi, tìm ID khái niệm rồi truyền các ID này vào biến `$anchors` trong [retrieve.cypher](../knowledge_base/cypher/retrieve.cypher). Neo4j trả về đoạn trích, nguồn và quan hệ. Python xếp hạng theo TF-IDF ký tự, khớp chủ đề và nhóm nguồn. `ExplanationAgent.compose()` kiểm tra nguồn và chọn đoạn đứng đầu làm câu trả lời.
-4. Nếu thầy muốn xem dữ liệu trung gian, chạy đoạn sau trong PowerShell. Đối chiếu `anchors` và `passage_id` với nút vừa xem trong Neo4j.
+3. Mở [core/rag.py](../core/rag.py), tìm `GraphRAG.answer()` và lệnh `self.query(RETRIEVE, anchors=anchors, language=language)`. Python nhận diện khái niệm cùng một số cách diễn đạt đã định nghĩa, rồi truyền ID khái niệm vào biến `$anchors` trong [retrieve.cypher](../knowledge_base/retrieve.cypher). Neo4j trả về đoạn trích, nguồn và quan hệ. Python xếp hạng bằng TF-IDF ký tự, TF-IDF từ, BM25, mức khớp graph và nhóm nguồn. Trong chat, mở **Vì sao đoạn này được chọn** để xem chủ đề nhận diện và điểm thành phần. `ExplanationAgent.compose()` mặc định trả đoạn đứng đầu; nếu `DIABETES_LLM_MODEL` được đặt, nó dùng Ollama cục bộ để diễn đạt câu trả lời từ các đoạn đã truy xuất. Đầu ra phải có nhãn nguồn hợp lệ, nếu không ứng dụng quay về đoạn trích.
+4. Để trình bày evaluation, mở [bộ 50 câu hỏi](retrieval_question_bank.json) và [bảng so sánh retrieval](../artifacts/retrieval_benchmark.md). Lệnh `python -m experiments.evaluate_retrieval` tái phát bộ câu hỏi trên snapshot, so sánh baseline với hybrid mà không cần Neo4j. Lệnh `python -m tests.verify_demo` kiểm tra truy xuất và tích hợp với Neo4j đang chạy.
+5. Nếu thầy muốn xem dữ liệu trung gian, chạy đoạn sau trong PowerShell. Đối chiếu `anchors` và `passage_id` với nút vừa xem trong Neo4j.
 
 ```powershell
 $question = 'Chẩn đoán tiểu đường type 1 bằng xét nghiệm nào?'
@@ -68,7 +69,25 @@ $run.knowledge.anchors
 $run.knowledge.evidence | Select-Object @{n='passage_id';e={$_.id}}, title, score, @{n='url';e={$_.source.url}}
 ```
 
-**Cách mô tả khi nói.** “Kho được nạp vào Neo4j bằng Cypher. Khi có câu hỏi, RAG gửi truy vấn đọc đến kho, nhận đoạn trích và URL, rồi trả lời theo đoạn phù hợp nhất. Bản hiện tại dùng câu trả lời trích xuất có dẫn nguồn. Nó chưa tích hợp mô hình ngôn ngữ sinh văn bản.”
+**Cách mô tả khi nói.** “Kho được nạp vào Neo4j bằng Cypher. Khi có câu hỏi, RAG truy xuất và xếp hạng các đoạn, rồi Explanation Agent trả đoạn trích theo mặc định. Nếu bật Ollama cục bộ, agent có thể diễn đạt lại từ các đoạn đó và gắn nhãn nguồn; nếu mô hình không sẵn sàng hoặc trích dẫn không hợp lệ, nó quay về câu trả lời trích xuất. Nhãn trích dẫn chưa thay thế việc chuyên gia kiểm tra tính đúng đắn.”
+
+Để bật chế độ LLM tùy chọn, cài Ollama và tải mô hình trước. Trong PowerShell, đặt `DIABETES_LLM_MODEL` trước khi khởi động app, ví dụ `ollama pull qwen3:4b` rồi `$env:DIABETES_LLM_MODEL='qwen3:4b'`. Nếu không đặt biến này, demo dùng chế độ trích xuất như trước. Ứng dụng chỉ cho phép endpoint Ollama chạy trên máy cục bộ.
+
+### Thử nghiệm trực tiếp hai bộ xếp hạng
+
+1. Mở **RAG Lab** trên thanh điều hướng và nhập câu paraphrase: `Những người nào dễ phát triển bệnh type 2?`.
+2. Chọn **So sánh retrieval**. Baseline dùng TF-IDF ký tự cùng tín hiệu graph; Hybrid thêm TF-IDF từ và BM25. Hai bên hiển thị thứ hạng passage, đoạn trích, nguồn và điểm thành phần.
+3. Mở lý do truy xuất để giải thích vì sao hybrid nhận diện thêm chủ đề nguy cơ và đưa đoạn phù hợp lên đầu. Chỉ số tổng hợp của bộ 50 câu nằm trong mục **Kết quả thực nghiệm**.
+4. Chọn **Thử cổng an toàn**. Câu hỏi khẩn cấp phải được dừng trước khi gọi cả hai bộ xếp hạng.
+
+Phép so sánh từng câu cho thấy thứ tự truy xuất của hai phương pháp, không tự xác nhận đáp án y khoa đúng. Khi có model cục bộ, chạy `python -m experiments.evaluate_responses` để tạo bảng kết quả từng câu và CSV cho người đánh giá chấm độ đúng, độ bám bằng chứng, trích dẫn và an toàn. Các cột đánh giá thủ công để trống; không trình bày chúng như kết quả đã được chuyên gia chấm. Thầy có thể mở URL nguồn và đối chiếu passage trong Neo4j.
+
+### Stress test độ bền của bằng chứng
+
+1. Giữ câu hỏi gốc trong RAG Lab, nhập tối đa hai cách diễn đạt tương đương vào **Evidence Stress Test**, rồi bấm **Chạy kiểm tra độ bền bằng chứng**.
+2. Giải thích chỉ số Jaccard top-3: hệ thống so tập ID passage của câu gốc với từng cách hỏi lại; điểm 1 là cùng tập đoạn, 0 là không giao nhau. Đây là độ ổn định retrieval, không phải độ chính xác y khoa.
+3. Ở phần loại nguồn, hệ thống lần lượt bỏ một URL đang hỗ trợ kết quả gốc khỏi truy vấn Neo4j rồi xếp hạng lại. Chỉ vào ID đoạn đầu và các đoạn còn lại để cho thấy chatbot phụ thuộc vào nguồn nào và còn nguồn thay thế nào.
+4. Không nhập dữ liệu cá nhân hoặc mô tả tình trạng cấp cứu. Safety gate vẫn dừng retrieval cho câu hỏi có dấu hiệu khẩn cấp.
 
 ## 3. Demo hệ đa tác tử kết hợp Deep Learning và tri thức
 
@@ -86,7 +105,7 @@ Nếu còn thời gian, nhập **Tiểu đường thai kỳ là gì?** rồi **C
 | --- | --- |
 | Nguồn gốc và đoạn trích | [knowledge_base/sources/](../knowledge_base/sources/) |
 | Mã hợp nhất và file nạp Neo4j | [build_kb.py](../knowledge_base/build_kb.py), [kb_diabet.cypher](../knowledge_base/cypher/kb_diabet.cypher) |
-| Truy vấn chatbot chạy thật | [retrieve.cypher](../knowledge_base/cypher/retrieve.cypher), [rag.py](../core/rag.py) |
+| Truy vấn chatbot chạy thật | [retrieve.cypher](../knowledge_base/retrieve.cypher), [rag.py](../core/rag.py) |
 | Điều phối và báo cáo | [agents.py](../core/agents.py), [sơ đồ tuần tự](../artifacts/figures/09_sequence_diagram.png) |
 | Dữ liệu, mô hình, thực nghiệm | [data/](../data/), [artifacts/](../artifacts/), [experiments/](../experiments/) |
 | Báo cáo đã lưu trong project | [project_01_04_anhmat.pdf](project_01_04_anhmat.pdf) |

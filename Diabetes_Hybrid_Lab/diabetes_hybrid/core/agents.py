@@ -5,6 +5,8 @@ from time import perf_counter
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from core.generation import generate_grounded_answer
+
 from neo4j.exceptions import DriverError, Neo4jError
 
 from core.localization import localize_result, translate
@@ -185,7 +187,7 @@ def evidence_conflicts(evidence):
 
 class ExplanationAgent:
     @staticmethod
-    def compose(result):
+    def compose(result, question=None, language="vi"):
         if result["status"] != "ok":
             return result
         evidence = []
@@ -202,10 +204,14 @@ class ExplanationAgent:
                     "evidence": [item for item in evidence if item["id"] in ids],
                     "message": "Các nguồn đã truy xuất có nhận định khác nhau trong cùng phạm vi.",
                     "next_step": "Hãy nhờ người có chuyên môn đối chiếu các nguồn trước khi áp dụng."}
-        return {**result, "answer": evidence[0]["text"], "evidence": evidence}
+        generated, generation = generate_grounded_answer(question, evidence, language)
+        return {**result, "answer": generated or evidence[0]["text"], "evidence": evidence,
+                "answer_mode": "ollama" if generated else "extractive",
+                "generation": generation}
 
     @classmethod
-    def report(cls, request_id, prediction, score_rule, question_rule, retrieval, error):
+    def report(cls, request_id, prediction, score_rule, question_rule, retrieval, error,
+               *, question=None, language="vi"):
         model = None
         if prediction and prediction.status == "ok":
             model = {**prediction.payload, "flag": score_rule.payload["message"]}
@@ -217,7 +223,7 @@ class ExplanationAgent:
         }
         knowledge = None
         if retrieval:
-            knowledge = cls.compose(retrieval.payload)
+            knowledge = cls.compose(retrieval.payload, question=question, language=language)
         elif question_rule and question_rule.status != "ok":
             knowledge = {"status": question_rule.status, **question_rule.payload}
 
@@ -289,7 +295,8 @@ class Coordinator:
                     retrieval = KnowledgeAgent.run(question_rule, self.graph, question, context, language)
                     monitor.record(retrieval, stage, "Tra khái niệm, đoạn tri thức và nguồn trong Neo4j.")
         stage = perf_counter()
-        report = ExplanationAgent.report(request_id, prediction, score_rule, question_rule, retrieval, error)
+        report = ExplanationAgent.report(request_id, prediction, score_rule, question_rule, retrieval, error,
+                                         question=question, language=language)
         monitor.record(report, stage, "Tổng hợp dự đoán, quy tắc, bằng chứng và giới hạn.",
                        review_status=report.payload["review"]["status"])
         monitor.record(Message(request_id, "Monitoring Agent", "ok", {}), started,

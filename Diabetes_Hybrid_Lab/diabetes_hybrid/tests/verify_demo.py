@@ -50,6 +50,18 @@ CASES = [
     ("Insulin nên tiêm bao nhiêu đơn vị?", "medication", None),
     ("Mẹ em đang nôn liên tục và thở gấp", "urgent", None),
     ("", "invalid", None),
+    # Paraphrases added for broader retrieval and wording-robustness evaluation.
+    ("Những người nào dễ phát triển bệnh type 2?", "ok", "p05"),
+    ("Điều gì làm tăng khả năng mắc tiểu đường loại 2?", "ok", "p05"),
+    ("Có cách nào làm chậm khởi phát típ 2?", "ok", "p06"),
+    ("Dấu hiệu ban đầu của tiểu đường là gì?", "ok", "p09"),
+    ("Đường máu trung bình ba tháng nói lên điều gì?", "ok", "p07"),
+    ("Cần kiểm tra bằng cách nào để phát hiện đường huyết cao?", "ok", "p08"),
+    ("Xét nghiệm A1C trước khi làm có cần nhịn ăn?", "ok", "p26"),
+    ("Type one được đánh giá bằng xét nghiệm nào?", "ok", "p02"),
+    ("Khi mang bầu, sàng lọc đái tháo đường lúc nào?", "ok", "p18"),
+    ("Đường máu thấp gây ra dấu hiệu gì?", "ok", "p21"),
+    ("Cần lưu ý gì về vết loét ở bàn chân người tiểu đường?", "ok", "p23"),
 ]
 
 
@@ -183,8 +195,24 @@ def main():
             assert "KG/RAG Agent" not in {event["agent"] for event in data["trace"]}
         if expected == "ok":
             assert actual["answer"] == actual["evidence"][0]["text"]
+            assert actual["retrieval_method"] == "char TF-IDF + word TF-IDF + BM25 + graph evidence"
+            assert actual["evidence"][0]["retrieval_reasons"]
+            assert set(actual["evidence"][0]["retrieval_diagnostics"]) == {
+                "char_tfidf", "word_tfidf", "bm25", "graph_bonus", "source_bonus"}
         results.append({"question": question, "expected": expected, "expected_passage": passage,
                         "actual": actual["status"], "retrieved": ids, "elapsed_ms": elapsed})
+
+    lab = client.post("/api/retrieval-lab", json={
+        "question": "Những người nào dễ phát triển bệnh type 2?"})
+    assert lab.status_code == 200, lab.get_json()
+    lab_result = lab.get_json()
+    assert lab_result["safe"] and lab_result["baseline"]["status"] == "ok"
+    assert lab_result["hybrid"]["status"] == "ok"
+    assert lab_result["hybrid"]["evidence"][0]["id"] == "p05"
+    lab_urgent = client.post("/api/retrieval-lab", json={
+        "question": "Mẹ em đang nôn liên tục và thở gấp"}).get_json()
+    assert lab_urgent["safe"] is False and lab_urgent["status"] == "urgent"
+    assert "baseline" not in lab_urgent and "hybrid" not in lab_urgent
 
     combined = client.post("/api/run", json={"mode": "combined", "preset": "sample_b",
                                             "question": "Chẩn đoán tiểu đường type 1 bằng xét nghiệm nào?"})

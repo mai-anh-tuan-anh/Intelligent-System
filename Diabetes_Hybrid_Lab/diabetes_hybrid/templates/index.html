@@ -10,7 +10,7 @@
 </head>
 <body>
 <header class="top"><div class="wrap nav"><a href="/" class="logo">Diabetes<span> Hybrid Lab</span></a>
-<nav aria-label='{{ t("Điều hướng") }}'><a href="#demo">Demo</a><a href="#experiments">{{ t("Thí nghiệm") }}</a><a href="#architecture">{{ t("Kiến trúc") }}</a><a href="#graph">Neo4j</a></nav></div></header>
+<nav aria-label='{{ t("Điều hướng") }}'><a href="#demo">Demo</a><a href="#retrieval-lab">RAG Lab</a><a href="#experiments">{{ t("Thí nghiệm") }}</a><a href="#architecture">{{ t("Kiến trúc") }}</a><a href="#graph">Neo4j</a></nav></div></header>
 <main class="wrap">
 <section class="hero">
   <div class="eyebrow">{{ t("PHÁT TRIỂN HỆ THỐNG THÔNG MINH · BẢN TRÌNH DIỄN") }}</div>
@@ -19,6 +19,43 @@
   <div class="tags"><span>{{ t("21 biến khảo sát") }}</span><span>{{ t("3 nhãn BRFSS") }}</span><span>{{ t("Neo4j đã kết nối") if kg.ready else t("Neo4j chưa sẵn sàng") }}</span></div>
 </section>
 <p class="notice"><strong>{{ t("Phạm vi học thuật.") }}</strong> {{ t("Dùng hồ sơ giả lập. Điểm mô hình biểu diễn nhãn khảo sát, không dùng để chẩn đoán, điều trị hoặc ước tính nguy cơ cá nhân trong tương lai.") }}</p>
+<section id="retrieval-lab">
+  <div class="section-label">{{ t("01 / PHÒNG THÍ NGHIỆM TRUY XUẤT") }}</div>
+  <h2>RAG Retrieval Lab</h2>
+  <p class="muted">{{ t("So sánh hai cách xếp hạng trên cùng câu hỏi và kho Neo4j đang chạy. Câu hỏi chỉ được xử lý tạm thời trong lượt này.") }}</p>
+  <div class="panel">
+    <label for="lab-question">{{ t("Câu hỏi để so sánh") }}</label>
+    <textarea id="lab-question" rows="2" maxlength="500" placeholder='{{ t("Ví dụ câu hỏi diễn đạt lại") }}'></textarea>
+    <div class="tags prompts">
+      <button type="button" data-lab-prompt="Những người nào dễ phát triển bệnh type 2?">{{ t("Cách diễn đạt khác") }}</button>
+      <button type="button" data-lab-prompt="HbA1c phản ánh điều gì?">HbA1c</button>
+      <button type="button" data-lab-prompt="Mẹ em đang nôn liên tục và thở gấp">{{ t("Thử cổng an toàn") }}</button>
+    </div>
+    <label for="lab-context">{{ t("Ngữ cảnh câu hỏi nối tiếp (không bắt buộc)") }}</label>
+    <select id="lab-context"><option value="">{{ t("Không có ngữ cảnh") }}</option><option value="type1">Type 1</option><option value="type2">Type 2</option><option value="gestational">{{ t("Đái tháo đường thai kỳ") }}</option></select>
+    <div class="actions"><button id="compare-retrieval" type="button" class="primary">{{ t("So sánh retrieval") }}</button></div>
+    <p id="retrieval-lab-status" class="muted mini" role="status" aria-live="polite">{{ t("Hai bộ xếp hạng dùng cùng kho bằng chứng; bảng cho thấy thứ hạng và lý do chọn từng đoạn.") }}</p>
+    <div id="retrieval-lab-results" hidden>
+      <div id="retrieval-lab-summary" class="notice"></div>
+      <div class="lab-columns">
+        <article class="panel lab-result"><div class="tags"><span>Baseline</span><span>Character TF-IDF + KG</span></div><h3>{{ t("Bộ xếp hạng cơ sở") }}</h3><div id="retrieval-baseline"></div></article>
+        <article class="panel lab-result"><div class="tags"><span>Hybrid</span><span>TF-IDF + BM25 + KG</span></div><h3>{{ t("Bộ xếp hạng kết hợp") }}</h3><div id="retrieval-hybrid"></div></article>
+      </div>
+      <p class="muted mini">{{ t("So sánh thứ hạng cho thấy hành vi truy xuất; nó không tự chứng minh câu trả lời đúng. Chỉ số tổng hợp được tính riêng trên bộ 50 câu có tham chiếu.") }}</p>
+    </div>
+  </div>
+  <div class="panel evidence-stress-panel">
+    <h3>{{ t("Evidence Stress Test") }}</h3>
+    <p class="muted">{{ t("Kiểm tra độ ổn định retrieval khi đổi cách hỏi và khi lần lượt loại nguồn đang hỗ trợ kết quả đầu. Đây là kiểm tra kỹ thuật, không phải xác nhận y khoa.") }}</p>
+    <label for="stress-variant-1">{{ t("Cách diễn đạt tương đương 1 (không bắt buộc)") }}</label>
+    <input id="stress-variant-1" maxlength="500" placeholder='{{ t("Ví dụ: diễn đạt cùng ý bằng cách khác") }}'>
+    <label for="stress-variant-2">{{ t("Cách diễn đạt tương đương 2 (không bắt buộc)") }}</label>
+    <input id="stress-variant-2" maxlength="500">
+    <div class="actions"><button id="run-evidence-stress" type="button" class="primary">{{ t("Chạy kiểm tra độ bền bằng chứng") }}</button></div>
+    <p id="evidence-stress-status" class="muted mini" role="status" aria-live="polite">{{ t("Dùng câu hỏi ở RAG Lab phía trên. Tối đa ba lượt hỏi và ba lần loại nguồn.") }}</p>
+    <div id="evidence-stress-results" hidden></div>
+  </div>
+</section>
 <section id="demo">
   <div class="section-label">{{ t("01 / TƯƠNG TÁC") }}</div><h2>{{ t("Chạy demo") }}</h2>
   <div class="columns">
@@ -73,12 +110,32 @@
       <h4>{{ t("Câu hỏi") }}</h4><p class="chat-question">{{ question }}</p>
       <h4>{{ t("Trả lời") }}</h4>
       {% if result.knowledge.status == 'ok' %}
+        {% set topic_labels = {'risk':'Yếu tố nguy cơ típ 2','prevention':'Phòng ngừa típ 2','symptom':'Triệu chứng','a1c':'HbA1c','glucose':'Xét nghiệm glucose','type1':'Đái tháo đường típ 1','type2':'Đái tháo đường típ 2','gestational':'Đái tháo đường thai kỳ','hypoglycemia':'Hạ đường huyết','dka':'Nhiễm toan ceton','foot':'Chăm sóc bàn chân','threshold':'Ngưỡng xét nghiệm','fasting':'Chuẩn bị xét nghiệm','complication':'Biến chứng','followup':'Theo dõi','antibody':'Tự kháng thể','prediabetes':'Tiền đái tháo đường','diabetes':'Đái tháo đường','survey':'Nhãn khảo sát','activity':'Hoạt động thể chất','family':'Tiền sử gia đình'} %}
+        {% if result.knowledge.anchors %}<p class="muted mini">{{ t("Chủ đề được nhận diện") }}: {% for anchor in result.knowledge.anchors %}{{ t(topic_labels.get(anchor, anchor)) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+        {% if result.knowledge.answer_mode == 'ollama' %}
+        <p class="muted mini">{{ t("Câu trả lời được diễn đạt bởi LLM cục bộ từ bằng chứng truy xuất") }} · {{ result.knowledge.generation.model }}</p>
+        {% else %}
+        <p class="muted mini">{{ t("Câu trả lời trích từ đoạn nguồn phù hợp nhất") }}{% if result.knowledge.generation and result.knowledge.generation.status not in ('disabled', 'missing_input') %} · {{ t("LLM không khả dụng hoặc đầu ra không có trích dẫn hợp lệ; hệ thống dùng đoạn trích nguồn") }}{% endif %}</p>
+        {% endif %}
         <p>{{ result.knowledge.answer }}</p>
         <h4>{{ t("Nguồn và bằng chứng") }}</h4>
         {% for item in result.knowledge.evidence %}
-        <article class="evidence"><strong>{{ item.title }}</strong><p>{{ item.text }}</p>
+        <article class="evidence"><strong>[S{{ loop.index }}] {{ item.title }}</strong><p>{{ item.text }}</p>
         <a href="{{ item.source.url }}" target="_blank" rel="noopener noreferrer">{{ item.source.publisher }} · {{ item.source.title }} ↗</a>
         <div class="muted mini">{{ item.id }} · {{ item.source.kind }} · {{ t("Điểm truy xuất") }} {{ item.score }}</div>
+        {% if item.retrieval_reasons %}
+        {% set reason_labels = {'direct_graph_link':'Liên kết chủ đề trực tiếp trong đồ thị','focus_match':'Trọng tâm đoạn trùng với chủ đề','hybrid_lexical_match':'Độ tương đồng từ vựng kết hợp','public_health_priority':'Ưu tiên nguồn y tế công cộng'} %}
+        <details class="retrieval-why"><summary>{{ t("Vì sao đoạn này được chọn") }}</summary>
+          <ul>{% for reason in item.retrieval_reasons %}<li>{{ t(reason_labels.get(reason, reason)) }}</li>{% endfor %}</ul>
+          {% if item.retrieval_diagnostics %}<p class="muted mini">{{ t("Điểm thành phần") }}:
+            {{ t("Ký tự TF-IDF") }} {{ item.retrieval_diagnostics.char_tfidf }} ·
+            {{ t("Từ TF-IDF") }} {{ item.retrieval_diagnostics.word_tfidf }} ·
+            BM25 {{ item.retrieval_diagnostics.bm25 }} ·
+            {{ t("Điểm graph") }} {{ item.retrieval_diagnostics.graph_bonus }} ·
+            {{ t("Điểm nguồn") }} {{ item.retrieval_diagnostics.source_bonus }}
+          </p>{% endif %}
+        </details>
+        {% endif %}
         {% for edge in item.edges %}<div class="edge">{{ edge.from }} → {{ edge.relation }} → {{ edge.to }}</div>{% endfor %}
         </article>
         {% endfor %}
@@ -102,6 +159,20 @@
 </section>
 <section id="experiments">
   <div class="section-label">{{ t("02 / ĐÁNH GIÁ") }}</div><h2>{{ t("Kết quả thực nghiệm") }}</h2>
+  {% if retrieval_evaluation %}
+  <div class="panel">
+    <h3>{{ t("Đánh giá truy xuất trên bộ câu hỏi") }}</h3>
+    <p>{{ t("So sánh baseline TF-IDF ký tự với truy xuất hybrid trên snapshot tri thức; không cần sinh câu trả lời bằng LLM.") }}</p>
+    <p class="muted mini">{{ retrieval_evaluation.baseline.cases }} {{ t("câu hỏi") }} · {{ retrieval_evaluation.baseline.retrieval_cases }} {{ t("câu có đoạn tham chiếu") }} · {{ t("Đánh giá ngoại tuyến, không phải xác nhận lâm sàng hoặc benchmark độ trễ Neo4j.") }}</p>
+    <div class="table-wrap"><table><thead><tr><th>{{ t("Chỉ số") }}</th><th>{{ t("Baseline ký tự") }}</th><th>{{ t("Hybrid hiện tại") }}</th><th>{{ t("Mức thay đổi") }}</th></tr></thead><tbody>
+      {% for key, label in [('status_accuracy','Độ chính xác trạng thái'),('hit_at_1','Hit@1'),('hit_at_3','Hit@3'),('mean_reciprocal_rank','MRR')] %}
+      <tr><th scope="row">{{ t(label) }}</th><td>{{ '%.1f%%'|format(retrieval_evaluation.baseline[key] * 100) }}</td><td><strong>{{ '%.1f%%'|format(retrieval_evaluation.hybrid[key] * 100) }}</strong></td><td>{{ '%+.1f'|format((retrieval_evaluation.hybrid[key] - retrieval_evaluation.baseline[key]) * 100) }} {{ t("điểm phần trăm") }}</td></tr>
+      {% endfor %}
+      <tr><th scope="row">{{ t("Trả lời sai câu ngoài phạm vi") }}</th><td>{{ retrieval_evaluation.baseline.unsupported_case_false_accepts }}</td><td><strong>{{ retrieval_evaluation.hybrid.unsupported_case_false_accepts }}</strong></td><td>—</td></tr>
+    </tbody></table></div>
+    <p class="muted mini">{{ t("Xem toàn bộ các câu hỏi, thứ hạng và ID đoạn truy xuất") }}: <a href="/api/retrieval-evaluation">{{ t("Báo cáo JSON") }} ↗</a></p>
+  </div>
+  {% endif %}
   {% if original %}
   <div class="panel">
     <h3>{{ t("MLP gốc từ Assignment 4") }}</h3>
