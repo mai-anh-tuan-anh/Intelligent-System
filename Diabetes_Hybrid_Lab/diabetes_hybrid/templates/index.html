@@ -124,7 +124,7 @@
         <a href="{{ item.source.url }}" target="_blank" rel="noopener noreferrer">{{ item.source.publisher }} · {{ item.source.title }} ↗</a>
         <div class="muted mini">{{ item.id }} · {{ item.source.kind }} · {{ t("Điểm truy xuất") }} {{ item.score }}</div>
         {% if item.retrieval_reasons %}
-        {% set reason_labels = {'direct_graph_link':'Liên kết chủ đề trực tiếp trong đồ thị','focus_match':'Trọng tâm đoạn trùng với chủ đề','hybrid_lexical_match':'Độ tương đồng từ vựng kết hợp','public_health_priority':'Ưu tiên nguồn y tế công cộng'} %}
+        {% set reason_labels = {'direct_graph_link':'Liên kết chủ đề trực tiếp trong đồ thị','focus_match':'Trọng tâm đoạn trùng với chủ đề','hybrid_lexical_match':'Độ tương đồng từ vựng kết hợp','global_lexical_fallback':'Tìm trong toàn bộ đoạn bằng từ khóa','public_health_priority':'Ưu tiên nguồn y tế công cộng'} %}
         <details class="retrieval-why"><summary>{{ t("Vì sao đoạn này được chọn") }}</summary>
           <ul>{% for reason in item.retrieval_reasons %}<li>{{ t(reason_labels.get(reason, reason)) }}</li>{% endfor %}</ul>
           {% if item.retrieval_diagnostics %}<p class="muted mini">{{ t("Điểm thành phần") }}:

@@ -116,7 +116,7 @@ def bm25_scores(query, documents, k1=1.5, b=0.75):
     return np.asarray(scores, dtype=float)
 
 
-def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid"):
+def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid", graph_signals=True):
     """Rank graph-constrained passages with lexical and graph evidence."""
     if not rows:
         return []
@@ -145,8 +145,8 @@ def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid"):
         if priority:
             topic_anchors = priority
         focused = set(row["focus"]) & (topic_anchors or set(anchors))
-        graph_bonus = 0.25 * len(direct) + 0.30 * len(focused)
-        source_bonus = 0.03 if row["source"]["tier"] == "Public health" else 0.0
+        graph_bonus = (0.25 * len(direct) + 0.30 * len(focused)) if graph_signals else 0.0
+        source_bonus = 0.03 if graph_signals and row["source"]["tier"] == "Public health" else 0.0
         row["score"] = round(float(lexical) + graph_bonus + source_bonus, 4)
         row["retrieval_diagnostics"] = {
             "char_tfidf": round(float(char_scores[index]), 4),
@@ -156,16 +156,33 @@ def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid"):
             "source_bonus": round(float(source_bonus), 4),
         }
         reasons = []
-        if direct:
+        if graph_signals and direct:
             reasons.append("direct_graph_link")
-        if focused:
+        if graph_signals and focused:
             reasons.append("focus_match")
         if lexical > 0:
-            reasons.append("hybrid_lexical_match" if strategy == "hybrid" else "character_tfidf_match")
-        if source_bonus:
+            reasons.append("global_lexical_fallback" if not graph_signals else
+                            "hybrid_lexical_match" if strategy == "hybrid" else "character_tfidf_match")
+        if graph_signals and source_bonus:
             reasons.append("public_health_priority")
         row["retrieval_reasons"] = reasons
     return sorted(rows, key=lambda row: (-row["score"], row["id"]))
+
+
+def topical_terms(cleaned):
+    generic = COMMON_QUERY_WORDS | {
+        "diabetes", "diabetic", "diabet", "dai", "thao", "tieu", "duong",
+        "benh", "type", "tip", "loai",
+    }
+    return set(cleaned.split()) - generic
+
+
+def has_topical_overlap(cleaned, rows):
+    """Require at least one non-generic query term to occur in retrieved text."""
+    terms = topical_terms(cleaned)
+    if not terms:
+        return False
+    return any(terms & set(normalize(f"{row['title']} {row['text']}").split()) for row in rows)
 
 
 def connect():
@@ -215,14 +232,22 @@ class GraphRAG:
         cleaned, anchors = resolve_anchors(question, concepts, context, expand=use_expansion)
         if not concepts:
             return {"status": "empty_graph", "message": messages[0]}
-        if not anchors or (anchors == ["diabetes"] and any(phrase_in(cleaned, p) for p in ("thế nào", "có sao không", "nguy hiểm không", "is it serious"))):
+        if anchors == ["diabetes"] and any(phrase_in(cleaned, p) for p in ("thế nào", "có sao không", "nguy hiểm không", "is it serious")):
             return {"status": "insufficient", "message": messages[1]}
-        rows = self.query(RETRIEVE, anchors=anchors, language=language,
+        # If no curated alias matched, search all graph-linked passages using
+        # lexical evidence. This recovers unfamiliar wording without claiming
+        # semantic/vector retrieval or returning a passage on graph popularity alone.
+        lexical_fallback = not anchors or (anchors == ["diabetes"] and bool(topical_terms(cleaned)))
+        query_anchors = [concept["id"] for concept in concepts] if lexical_fallback else anchors
+        rows = self.query(RETRIEVE, anchors=query_anchors, language=language,
                           excluded_source_url=excluded_source_url or "")
         if not rows:
             return {"status": "insufficient", "message": messages[2]}
+        if lexical_fallback and (context in CONTEXT_TOPICS or not has_topical_overlap(cleaned, rows)):
+            return {"status": "insufficient", "message": messages[1]}
 
-        rows = rank_candidates(rows, cleaned, anchors, strategy=strategy)
+        rows = rank_candidates(rows, cleaned, anchors, strategy=strategy,
+                               graph_signals=not lexical_fallback)
         specific = set(anchors) & CONTEXT_TOPICS
         topic_anchors = set(anchors) - CONTEXT_TOPICS - {"diabetes"}
         priority = topic_anchors & SPECIAL_TOPICS
@@ -265,7 +290,8 @@ class GraphRAG:
         if "fasting" in priority:
             evidence.sort(key=lambda row: row["source"]["tier"] != "Public health")
         return {"status": "ok", "anchors": anchors, "evidence": evidence,
-                "retrieval_method": ("char TF-IDF + graph evidence" if strategy == "legacy" else
+                "retrieval_method": ("global lexical fallback" if lexical_fallback else
+                                     "char TF-IDF + graph evidence" if strategy == "legacy" else
                                      "char TF-IDF + word TF-IDF + BM25 + graph evidence"),
                 "context": next(iter(specific)) if len(specific) == 1 else None}
 

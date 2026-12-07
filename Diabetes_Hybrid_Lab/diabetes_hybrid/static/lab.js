@@ -36,6 +36,7 @@ const retrievalReasonNames = {
   focus_match: "Trọng tâm đoạn trùng với chủ đề",
   hybrid_lexical_match: "Độ tương đồng từ vựng kết hợp",
   character_tfidf_match: "Độ tương đồng ký tự TF-IDF",
+  global_lexical_fallback: "Tìm trong toàn bộ đoạn bằng từ khóa",
   public_health_priority: "Ưu tiên nguồn y tế công cộng",
 };
 let context = null;
