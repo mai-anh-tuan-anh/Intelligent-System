@@ -123,14 +123,16 @@
         <article class="evidence"><strong>[S{{ loop.index }}] {{ item.title }}</strong><p>{{ item.text }}</p>
         <a href="{{ item.source.url }}" target="_blank" rel="noopener noreferrer">{{ item.source.publisher }} · {{ item.source.title }} ↗</a>
         <div class="muted mini">{{ item.id }} · {{ item.source.kind }} · {{ t("Điểm truy xuất") }} {{ item.score }}</div>
+        {% if item.retrieval_diagnostics %}<div class="muted mini">{{ t("Embedding đa ngôn ngữ đang hoạt động") if item.retrieval_diagnostics.semantic_available else t("Embedding chưa sẵn sàng; đang dùng truy xuất từ vựng") }}</div>{% endif %}
         {% if item.retrieval_reasons %}
-        {% set reason_labels = {'direct_graph_link':'Liên kết chủ đề trực tiếp trong đồ thị','focus_match':'Trọng tâm đoạn trùng với chủ đề','hybrid_lexical_match':'Độ tương đồng từ vựng kết hợp','global_lexical_fallback':'Tìm trong toàn bộ đoạn bằng từ khóa','public_health_priority':'Ưu tiên nguồn y tế công cộng'} %}
+        {% set reason_labels = {'direct_graph_link':'Liên kết chủ đề trực tiếp trong đồ thị','focus_match':'Trọng tâm đoạn trùng với chủ đề','hybrid_lexical_match':'Độ tương đồng từ vựng kết hợp','cross_lingual_semantic_match':'Khớp ngữ nghĩa đa ngôn ngữ','global_lexical_fallback':'Tìm trong toàn bộ đoạn bằng từ khóa','public_health_priority':'Ưu tiên nguồn y tế công cộng'} %}
         <details class="retrieval-why"><summary>{{ t("Vì sao đoạn này được chọn") }}</summary>
           <ul>{% for reason in item.retrieval_reasons %}<li>{{ t(reason_labels.get(reason, reason)) }}</li>{% endfor %}</ul>
           {% if item.retrieval_diagnostics %}<p class="muted mini">{{ t("Điểm thành phần") }}:
             {{ t("Ký tự TF-IDF") }} {{ item.retrieval_diagnostics.char_tfidf }} ·
             {{ t("Từ TF-IDF") }} {{ item.retrieval_diagnostics.word_tfidf }} ·
             BM25 {{ item.retrieval_diagnostics.bm25 }} ·
+            {{ t("Tương đồng ngữ nghĩa đa ngôn ngữ") }} {{ item.retrieval_diagnostics.multilingual_semantic }} ·
             {{ t("Điểm graph") }} {{ item.retrieval_diagnostics.graph_bonus }} ·
             {{ t("Điểm nguồn") }} {{ item.retrieval_diagnostics.source_bonus }}
           </p>{% endif %}

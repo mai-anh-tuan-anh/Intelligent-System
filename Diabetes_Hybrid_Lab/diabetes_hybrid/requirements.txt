@@ -3,5 +3,6 @@ neo4j>=5.26,<7
 numpy>=2,<3
 pandas>=2.3,<3
 scikit-learn>=1.7,<2
+sentence-transformers>=3.0
 torch>=2.6,<3
 

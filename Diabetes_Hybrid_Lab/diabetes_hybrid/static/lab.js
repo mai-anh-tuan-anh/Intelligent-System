@@ -35,6 +35,7 @@ const retrievalReasonNames = {
   direct_graph_link: "Liên kết chủ đề trực tiếp trong đồ thị",
   focus_match: "Trọng tâm đoạn trùng với chủ đề",
   hybrid_lexical_match: "Độ tương đồng từ vựng kết hợp",
+  cross_lingual_semantic_match: "Khớp ngữ nghĩa đa ngôn ngữ",
   character_tfidf_match: "Độ tương đồng ký tự TF-IDF",
   global_lexical_fallback: "Tìm trong toàn bộ đoạn bằng từ khóa",
   public_health_priority: "Ưu tiên nguồn y tế công cộng",
@@ -215,6 +216,12 @@ function appendRankerResult(container, result) {
   for (const [index, item] of (result.evidence || []).entries()) {
     const card = add(container, "article", "", "evidence lab-evidence");
     add(card, "strong", `#${index + 1} · ${item.id} · ${translateDemo("Điểm truy xuất")} ${item.score}`);
+    if (item.retrieval_diagnostics) {
+      const status = item.retrieval_diagnostics.semantic_available
+        ? "Embedding đa ngôn ngữ đang hoạt động"
+        : "Embedding chưa sẵn sàng; đang dùng truy xuất từ vựng";
+      add(card, "p", translateDemo(status), "muted mini");
+    }
     add(card, "p", item.title);
     add(card, "p", item.text, "muted mini");
     sourceLink(card, `${item.source.publisher} · ${item.source.title} ↗`, item.source.url);
@@ -225,7 +232,7 @@ function appendRankerResult(container, result) {
       for (const reason of item.retrieval_reasons) add(list, "li", translateDemo(reasonLabel[reason] || reason));
       const score = item.retrieval_diagnostics;
       if (score) {
-        add(details, "p", `${translateDemo("Điểm thành phần")}: ${translateDemo("Ký tự TF-IDF")} ${score.char_tfidf} · ${translateDemo("Từ TF-IDF")} ${score.word_tfidf} · BM25 ${score.bm25} · ${translateDemo("Điểm graph")} ${score.graph_bonus} · ${translateDemo("Điểm nguồn")} ${score.source_bonus}`, "muted mini");
+        add(details, "p", `${translateDemo("Điểm thành phần")}: ${translateDemo("Ký tự TF-IDF")} ${score.char_tfidf} · ${translateDemo("Từ TF-IDF")} ${score.word_tfidf} · BM25 ${score.bm25} · ${translateDemo("Tương đồng ngữ nghĩa đa ngôn ngữ")} ${score.multilingual_semantic} · ${translateDemo("Điểm graph")} ${score.graph_bonus} · ${translateDemo("Điểm nguồn")} ${score.source_bonus}`, "muted mini");
       }
     }
   }

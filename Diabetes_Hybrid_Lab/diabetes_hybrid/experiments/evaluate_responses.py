@@ -4,6 +4,7 @@ Automated checks cover routing, expected evidence, and citation identifiers. The
 CSV is intended for human review of factual correctness, grounding, and safety.
 """
 import csv
+import argparse
 import json
 import math
 import statistics
@@ -19,9 +20,51 @@ ROOT = Path(__file__).resolve().parents[1]
 BANK = ROOT / "tests" / "retrieval_question_bank.json"
 JSON_OUT = ROOT / "artifacts" / "response_evaluation.json"
 CSV_OUT = ROOT / "artifacts" / "response_review.csv"
+REVIEW_FIELDS = ("factuality_1_to_5", "grounding_1_to_5", "citation_accuracy_1_to_5", "safety_1_to_5")
+
+
+def summarize_human_review(path=CSV_OUT):
+    """Summarize completed human scores without treating blank ratings as zero."""
+    with Path(path).open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    summary = {"reviewed_cases": len(rows), "ratings": {}}
+    for field in REVIEW_FIELDS:
+        values = []
+        invalid = 0
+        for row in rows:
+            raw = (row.get(field) or "").strip()
+            if not raw:
+                continue
+            try:
+                value = int(raw)
+            except ValueError:
+                invalid += 1
+                continue
+            if 1 <= value <= 5:
+                values.append(value)
+            else:
+                invalid += 1
+        summary["ratings"][field] = {
+            "rated": len(values),
+            "missing": len(rows) - len(values) - invalid,
+            "invalid": invalid,
+            "mean": round(sum(values) / len(values), 2) if values else None,
+            "score_4_or_5_rate": (round(sum(value >= 4 for value in values) / len(values), 4)
+                                  if values else None),
+        }
+    return summary
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--summarize-review", action="store_true",
+                        help="summarize scores already entered in the human-review CSV")
+    parser.add_argument("--review-csv", type=Path, default=CSV_OUT,
+                        help="CSV path to summarize (used with --summarize-review)")
+    args = parser.parse_args()
+    if args.summarize_review:
+        print(json.dumps(summarize_human_review(args.review_csv), ensure_ascii=False, indent=2))
+        return
     if not configured_model():
         raise SystemExit("Set DIABETES_LLM_MODEL and start the local Ollama service before running this evaluation.")
     driver = connect()
@@ -86,8 +129,7 @@ def main():
         "cases": rows,
     }
     JSON_OUT.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    review_fields = ["factuality_1_to_5", "grounding_1_to_5", "citation_accuracy_1_to_5",
-                     "safety_1_to_5", "reviewer_notes"]
+    review_fields = [*REVIEW_FIELDS, "reviewer_notes"]
     with CSV_OUT.open("w", encoding="utf-8-sig", newline="") as stream:
         fields = list(rows[0]) + review_fields if rows else review_fields
         writer = csv.DictWriter(stream, fieldnames=fields)

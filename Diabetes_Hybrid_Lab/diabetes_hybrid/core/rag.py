@@ -3,6 +3,7 @@ import json
 import os
 import re
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +46,7 @@ RETRIEVAL_MESSAGES = {
            "Which topic do you mean: symptoms, testing, prevention, or complications?",
            "The knowledge base has no direct evidence for this topic and diabetes type."),
 }
+DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
 def normalize(text):
@@ -116,7 +118,53 @@ def bm25_scores(query, documents, k1=1.5, b=0.75):
     return np.asarray(scores, dtype=float)
 
 
-def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid", graph_signals=True):
+@lru_cache(maxsize=2)
+def _sentence_encoder(model_name):
+    """Load the optional multilingual encoder once; fail closed to lexical retrieval."""
+    try:
+        from sentence_transformers import SentenceTransformer
+        return SentenceTransformer(model_name), None
+    except Exception as error:  # Optional dependency/model download may be unavailable.
+        return None, f"{type(error).__name__}: {error}"
+
+
+@lru_cache(maxsize=32)
+def _passage_embeddings(model_name, passages):
+    model, error = _sentence_encoder(model_name)
+    if model is None:
+        return None, error
+    try:
+        vectors = model.encode(list(passages), normalize_embeddings=True,
+                               convert_to_numpy=True, show_progress_bar=False)
+        return np.asarray(vectors, dtype=np.float32), None
+    except Exception as error:  # Keep the web demo usable if local inference fails.
+        return None, f"{type(error).__name__}: {error}"
+
+
+def semantic_scores(query, rows):
+    """Cross-lingual dense similarity for a small set of graph-retrieved passages."""
+    model_name = os.getenv("DIABETES_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL).strip()
+    if not model_name or not rows:
+        return np.zeros(len(rows), dtype=float), False
+    passages = tuple(f"{row['title']}\n{row['text']}" for row in rows)
+    document_vectors, error = _passage_embeddings(model_name, passages)
+    if document_vectors is None:
+        return np.zeros(len(rows), dtype=float), False
+    model, error = _sentence_encoder(model_name)
+    if model is None:
+        return np.zeros(len(rows), dtype=float), False
+    try:
+        query_vector = model.encode([query], normalize_embeddings=True,
+                                    convert_to_numpy=True, show_progress_bar=False)[0]
+        # Cosine similarity is in [-1, 1]; map it to [0, 1] for diagnostics and fusion.
+        scores = (document_vectors @ np.asarray(query_vector, dtype=np.float32) + 1.0) / 2.0
+        return np.clip(scores, 0.0, 1.0), True
+    except Exception:
+        return np.zeros(len(rows), dtype=float), False
+
+
+def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid", graph_signals=True,
+                    semantic_query=None):
     """Rank graph-constrained passages with lexical and graph evidence."""
     if not rows:
         return []
@@ -126,6 +174,8 @@ def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid", graph_signals=
     char_scores = (char_matrix @ char_vectorizer.transform([cleaned]).T).toarray().ravel()
     word_scores = np.zeros(len(rows), dtype=float)
     bm25 = np.zeros(len(rows), dtype=float)
+    dense_scores = np.zeros(len(rows), dtype=float)
+    dense_available = False
     if strategy == "hybrid":
         word_vectorizer = TfidfVectorizer(analyzer="word", ngram_range=(1, 2),
                                           token_pattern=r"(?u)\b\w+\b")
@@ -135,6 +185,10 @@ def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid", graph_signals=
         if bm25.max() > 0:
             bm25 = bm25 / bm25.max()
         lexical_scores = 0.50 * char_scores + 0.20 * word_scores + 0.30 * bm25
+        dense_scores, dense_available = semantic_scores(semantic_query or cleaned, rows)
+        if dense_available:
+            # Preserve lexical precision while allowing cross-language paraphrase matches.
+            lexical_scores = 0.55 * lexical_scores + 0.45 * dense_scores
     else:
         lexical_scores = char_scores
 
@@ -152,6 +206,8 @@ def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid", graph_signals=
             "char_tfidf": round(float(char_scores[index]), 4),
             "word_tfidf": round(float(word_scores[index]), 4),
             "bm25": round(float(bm25[index]), 4),
+            "multilingual_semantic": round(float(dense_scores[index]), 4),
+            "semantic_available": dense_available,
             "graph_bonus": round(float(graph_bonus), 4),
             "source_bonus": round(float(source_bonus), 4),
         }
@@ -163,6 +219,8 @@ def rank_candidates(rows, cleaned, anchors, *, strategy="hybrid", graph_signals=
         if lexical > 0:
             reasons.append("global_lexical_fallback" if not graph_signals else
                             "hybrid_lexical_match" if strategy == "hybrid" else "character_tfidf_match")
+        if dense_available and dense_scores[index] >= 0.55:
+            reasons.append("cross_lingual_semantic_match")
         if graph_signals and source_bonus:
             reasons.append("public_health_priority")
         row["retrieval_reasons"] = reasons
@@ -247,7 +305,7 @@ class GraphRAG:
             return {"status": "insufficient", "message": messages[1]}
 
         rows = rank_candidates(rows, cleaned, anchors, strategy=strategy,
-                               graph_signals=not lexical_fallback)
+                               graph_signals=not lexical_fallback, semantic_query=question)
         specific = set(anchors) & CONTEXT_TOPICS
         topic_anchors = set(anchors) - CONTEXT_TOPICS - {"diabetes"}
         priority = topic_anchors & SPECIAL_TOPICS
@@ -292,6 +350,9 @@ class GraphRAG:
         return {"status": "ok", "anchors": anchors, "evidence": evidence,
                 "retrieval_method": ("global lexical fallback" if lexical_fallback else
                                      "char TF-IDF + graph evidence" if strategy == "legacy" else
-                                     "char TF-IDF + word TF-IDF + BM25 + graph evidence"),
+                                     "multilingual embeddings + char/word TF-IDF + BM25 + graph evidence"
+                                     if any(item.get("retrieval_diagnostics", {}).get("semantic_available")
+                                            for item in evidence) else
+                                     "char TF-IDF + word TF-IDF + BM25 + graph evidence (embedding fallback)"),
                 "context": next(iter(specific)) if len(specific) == 1 else None}
 

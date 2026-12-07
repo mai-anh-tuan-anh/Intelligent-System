@@ -92,7 +92,10 @@ def generate_grounded_answer(question, evidence, language="vi"):
     # Some reasoning models include a separate <think> block in their response.
     answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.DOTALL).strip()
     citations = list(dict.fromkeys(re.findall(r"\[(S\d+)\]", answer)))
-    if not answer or len(answer) > 4000 or not citations or set(citations) - set(source_ids):
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?。！？])\s+|\n+", answer) if part.strip()]
+    every_sentence_cited = bool(sentences) and all(re.search(r"\[S\d+\]", sentence) for sentence in sentences)
+    if (not answer or len(answer) > 4000 or not citations or set(citations) - set(source_ids)
+            or not every_sentence_cited):
         return None, {"status": "invalid_or_uncited_output", "provider": "ollama", "model": model,
                       "latency_ms": round((time.perf_counter() - started) * 1000, 1)}
     return answer, {"status": "generated", "provider": "ollama", "model": model,
